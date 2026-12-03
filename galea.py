@@ -26,7 +26,18 @@ def verifier_entetes(reponse):
         else:
             print(f"[!] {entete} manquant : {role}")
 
-
+def verifier_serveur(reponse):
+    print("\n--- Informations serveur ---")
+    for entete in ["Server", "X-Powered-By"]:
+        if entete in reponse.headers:
+            valeur = reponse.headers[entete]
+            if any(c.isdigit() for c in valeur):
+                print(f"[!] {entete} affiche une version : {valeur}")
+            else:
+                print(f"[OK] {entete} : {valeur} (pas de version)")
+        else:
+            print(f"[OK] {entete} absent")
+            
 def main():
     # On vérifie qu'une URL a bien été donnée
     if len(sys.argv) != 2:
@@ -48,6 +59,7 @@ def main():
     # reponse.url = l'adresse finale, après d'éventuelles redirections
     verifier_https(reponse.url)
     verifier_entetes(reponse)
+    verifier_serveur(reponse)
 
 
 if __name__ == "__main__":
