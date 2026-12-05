@@ -1,6 +1,12 @@
+import os
 import sys
+from datetime import datetime
+from urllib.parse import urljoin, urlparse
+
 import requests
-from urllib.parse import urljoin
+
+# Lignes du rapport Markdown, remplies au fur et à mesure du scan
+RAPPORT = []
 
 # En-têtes de sécurité à vérifier, avec leur rôle
 ENTETES_SECURITE = {
@@ -86,46 +92,79 @@ FICHIERS_SENSIBLES = [
 ]
 
 
+def afficher(texte):
+    """Affiche une ligne dans le terminal et l'ajoute au rapport."""
+    print(texte)
+    ligne = texte.replace("[OK]", "- ✅").replace("[!]", "- ⚠️")
+    RAPPORT.append(ligne)
+
+
+def titre(texte):
+    """Affiche un titre de section dans le terminal et dans le rapport."""
+    print(f"\n--- {texte} ---")
+    RAPPORT.append(f"\n## {texte}\n")
+
+
+def enregistrer_rapport(url, score):
+    """Écrit le rapport dans le dossier rapports/."""
+    os.makedirs("rapports", exist_ok=True)
+    site = urlparse(url).netloc.replace(":", "_")
+    date = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    chemin = os.path.join("rapports", f"rapport_{site}_{date}.md")
+
+    entete = [
+        "# Rapport de sécurité Galea\n",
+        f"- **Site analysé** : {url}",
+        f"- **Date** : {datetime.now().strftime('%d/%m/%Y %H:%M')}",
+        f"- **Score** : **{score}/100**",
+    ]
+
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write("\n".join(entete + RAPPORT) + "\n")
+
+    print(f"\nRapport enregistré : {chemin}")
+
+
 def verifier_https(url):
-    print("--- HTTPS ---")
+    titre("HTTPS")
     if url.startswith("https://"):
-        print("[OK] Le site utilise HTTPS")
+        afficher("[OK] Le site utilise HTTPS")
         return 0
     else:
-        print("[!] Le site n'utilise pas HTTPS")
+        afficher("[!] Le site n'utilise pas HTTPS")
         return 1
 
 
 def verifier_entetes(reponse):
-    print("\n--- En-têtes de sécurité ---")
+    titre("En-têtes de sécurité")
     problemes = 0
     for entete, role in ENTETES_SECURITE.items():
         if entete in reponse.headers:
-            print(f"[OK] {entete}")
+            afficher(f"[OK] {entete}")
         else:
-            print(f"[!] {entete} manquant : {role}")
+            afficher(f"[!] {entete} manquant : {role}")
             problemes += 1
     return problemes
 
 
 def verifier_serveur(reponse):
-    print("\n--- Informations serveur ---")
+    titre("Informations serveur")
     problemes = 0
     for entete in ["Server", "X-Powered-By"]:
         if entete in reponse.headers:
             valeur = reponse.headers[entete]
             if any(c.isdigit() for c in valeur):
-                print(f"[!] {entete} affiche une version : {valeur}")
+                afficher(f"[!] {entete} affiche une version : {valeur}")
                 problemes += 1
             else:
-                print(f"[OK] {entete} : {valeur} (pas de version)")
+                afficher(f"[OK] {entete} : {valeur} (pas de version)")
         else:
-            print(f"[OK] {entete} absent")
+            afficher(f"[OK] {entete} absent")
     return problemes
 
 
 def verifier_cookies(reponse):
-    print("\n--- Cookies ---")
+    titre("Cookies")
     problemes = 0
     trouve = False
     # On regarde aussi les réponses intermédiaires (redirections)
@@ -134,22 +173,22 @@ def verifier_cookies(reponse):
         for cookie in r.cookies:
             trouve = True
             if not cookie.secure:
-                print(f"[!] {cookie.name} : attribut Secure manquant (envoyé aussi en HTTP)")
+                afficher(f"[!] {cookie.name} : attribut Secure manquant (envoyé aussi en HTTP)")
                 problemes += 1
             else:
-                print(f"[OK] {cookie.name} : Secure présent")
+                afficher(f"[OK] {cookie.name} : Secure présent")
             if not cookie.has_nonstandard_attr("HttpOnly"):
-                print(f"[!] {cookie.name} : attribut HttpOnly manquant (lisible par JavaScript)")
+                afficher(f"[!] {cookie.name} : attribut HttpOnly manquant (lisible par JavaScript)")
                 problemes += 1
             else:
-                print(f"[OK] {cookie.name} : HttpOnly présent")
+                afficher(f"[OK] {cookie.name} : HttpOnly présent")
     if not trouve:
-        print("[OK] Aucun cookie envoyé")
+        afficher("[OK] Aucun cookie envoyé")
     return problemes
 
 
 def verifier_fichiers_sensibles(url):
-    print("\n--- Fichiers sensibles ---")
+    titre("Fichiers sensibles")
     trouves = 0
     for fichier in FICHIERS_SENSIBLES:
         adresse = urljoin(url, fichier)
@@ -158,10 +197,10 @@ def verifier_fichiers_sensibles(url):
         except requests.RequestException:
             continue
         if r.status_code == 200:
-            print(f"[!] Fichier accessible : {adresse}")
+            afficher(f"[!] Fichier accessible : {adresse}")
             trouves += 1
     if trouves == 0:
-        print("[OK] Aucun fichier sensible accessible")
+        afficher("[OK] Aucun fichier sensible accessible")
     return trouves
 
 
@@ -199,6 +238,8 @@ def main():
     score = 100 - (https * 15 + entetes * 5 + serveur * 5 + cookies * 10 + fichiers * 20)
     score = max(score, 0)
     print(f"\n=== Score de sécurité : {score}/100 ===")
+
+    enregistrer_rapport(reponse.url, score)
 
 
 if __name__ == "__main__":
