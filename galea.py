@@ -1,5 +1,6 @@
 import sys
 import requests
+from urllib.parse import urljoin
 
 # En-têtes de sécurité à vérifier, avec leur rôle
 ENTETES_SECURITE = {
@@ -9,6 +10,79 @@ ENTETES_SECURITE = {
     "X-Content-Type-Options": "empêche le navigateur de deviner le type des fichiers",
 }
 
+FICHIERS_SENSIBLES = [
+    # Configuration
+    ".env",
+    ".env.local",
+    ".env.production",
+    ".env.backup",
+    "config.yml",
+    "config.yaml",
+    "settings.py",
+    "web.config",
+    ".htaccess",
+
+    # Copies de sauvegarde de fichiers PHP (affichées en texte brut)
+    "config.php.bak",
+    "config.php.old",
+    "config.php~",
+    "wp-config.php.bak",
+    "db.php.bak",
+
+    # Git / développement
+    ".git/HEAD",
+    ".git/config",
+    ".svn/entries",
+    ".DS_Store",
+
+    # Informations serveur
+    "phpinfo.php",
+    "info.php",
+    "test.php",
+    "server-status",
+    "server-info",
+
+    # Administration de base de données
+    "phpmyadmin/",
+    "adminer.php",
+
+    # Sauvegardes et archives
+    "backup.zip",
+    "backup.tar",
+    "backup.tar.gz",
+    "backup.sql",
+    "database.sql",
+    "dump.sql",
+    "site-backup.zip",
+    "www.zip",
+    "archive.zip",
+    "old.zip",
+    "old.tar.gz",
+
+    # Logs
+    "error.log",
+    "debug.log",
+    "access.log",
+    "application.log",
+
+    # Bases de données
+    "database.yml",
+    "database.json",
+
+    # Clés et certificats
+    "id_rsa",
+    "id_ed25519",
+    "private.key",
+    "server.key",
+    "server.pem",
+
+    # Dépendances et déploiement (révèlent les versions utilisées)
+    "composer.json",
+    "composer.lock",
+    "package.json",
+    "docker-compose.yml",
+    "TODO.txt",
+]
 
 def verifier_https(url):
     print("--- HTTPS ---")
@@ -55,6 +129,21 @@ def verifier_cookies(reponse):
             print(f"[OK] {cookie.name} : HttpOnly présent")
 
 
+def verifier_fichiers_sensibles(url):
+    print("\n--- Fichiers sensibles ---")
+    trouves = 0
+    for fichier in FICHIERS_SENSIBLES:
+        adresse = urljoin(url, fichier)
+        try:
+            r = requests.get(adresse, timeout=5, allow_redirects=False)
+        except requests.RequestException:
+            continue
+        if r.status_code == 200:
+            print(f"[!] Fichier accessible : {adresse}")
+            trouves += 1
+    if trouves == 0:
+        print("[OK] Aucun fichier sensible accessible")
+
 def main():
     # On vérifie qu'une URL a bien été donnée
     if len(sys.argv) != 2:
@@ -78,6 +167,7 @@ def main():
     verifier_entetes(reponse)
     verifier_serveur(reponse)
     verifier_cookies(reponse)
+    verifier_fichiers_sensibles(reponse.url)
 
 
 if __name__ == "__main__":
