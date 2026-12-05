@@ -10,6 +10,7 @@ ENTETES_SECURITE = {
     "X-Content-Type-Options": "empêche le navigateur de deviner le type des fichiers",
 }
 
+# Fichiers qui ne devraient jamais être accessibles depuis Internet
 FICHIERS_SENSIBLES = [
     # Configuration
     ".env",
@@ -84,49 +85,67 @@ FICHIERS_SENSIBLES = [
     "TODO.txt",
 ]
 
+
 def verifier_https(url):
     print("--- HTTPS ---")
     if url.startswith("https://"):
         print("[OK] Le site utilise HTTPS")
+        return 0
     else:
         print("[!] Le site n'utilise pas HTTPS")
+        return 1
 
 
 def verifier_entetes(reponse):
     print("\n--- En-têtes de sécurité ---")
+    problemes = 0
     for entete, role in ENTETES_SECURITE.items():
         if entete in reponse.headers:
             print(f"[OK] {entete}")
         else:
             print(f"[!] {entete} manquant : {role}")
+            problemes += 1
+    return problemes
+
 
 def verifier_serveur(reponse):
     print("\n--- Informations serveur ---")
+    problemes = 0
     for entete in ["Server", "X-Powered-By"]:
         if entete in reponse.headers:
             valeur = reponse.headers[entete]
             if any(c.isdigit() for c in valeur):
                 print(f"[!] {entete} affiche une version : {valeur}")
+                problemes += 1
             else:
                 print(f"[OK] {entete} : {valeur} (pas de version)")
         else:
             print(f"[OK] {entete} absent")
+    return problemes
 
 
 def verifier_cookies(reponse):
     print("\n--- Cookies ---")
-    if not reponse.cookies:
+    problemes = 0
+    trouve = False
+    # On regarde aussi les réponses intermédiaires (redirections)
+    toutes_les_reponses = reponse.history + [reponse]
+    for r in toutes_les_reponses:
+        for cookie in r.cookies:
+            trouve = True
+            if not cookie.secure:
+                print(f"[!] {cookie.name} : attribut Secure manquant (envoyé aussi en HTTP)")
+                problemes += 1
+            else:
+                print(f"[OK] {cookie.name} : Secure présent")
+            if not cookie.has_nonstandard_attr("HttpOnly"):
+                print(f"[!] {cookie.name} : attribut HttpOnly manquant (lisible par JavaScript)")
+                problemes += 1
+            else:
+                print(f"[OK] {cookie.name} : HttpOnly présent")
+    if not trouve:
         print("[OK] Aucun cookie envoyé")
-        return
-    for cookie in reponse.cookies:
-        if not cookie.secure:
-            print(f"[!] {cookie.name} : attribut Secure manquant (envoyé aussi en HTTP)")
-        else:
-            print(f"[OK] {cookie.name} : Secure présent")
-        if not cookie.has_nonstandard_attr("HttpOnly"):
-            print(f"[!] {cookie.name} : attribut HttpOnly manquant (lisible par JavaScript)")
-        else:
-            print(f"[OK] {cookie.name} : HttpOnly présent")
+    return problemes
 
 
 def verifier_fichiers_sensibles(url):
@@ -143,6 +162,8 @@ def verifier_fichiers_sensibles(url):
             trouves += 1
     if trouves == 0:
         print("[OK] Aucun fichier sensible accessible")
+    return trouves
+
 
 def main():
     # On vérifie qu'une URL a bien été donnée
@@ -162,12 +183,22 @@ def main():
 
     print(f"Code de réponse : {reponse.status_code}\n")
 
+    if reponse.status_code == 404:
+        print("[!] Page introuvable (404), vérifie l'URL")
+        return
+
+    # Chaque vérification renvoie son nombre de problèmes
     # reponse.url = l'adresse finale, après d'éventuelles redirections
-    verifier_https(reponse.url)
-    verifier_entetes(reponse)
-    verifier_serveur(reponse)
-    verifier_cookies(reponse)
-    verifier_fichiers_sensibles(reponse.url)
+    https = verifier_https(reponse.url)
+    entetes = verifier_entetes(reponse)
+    serveur = verifier_serveur(reponse)
+    cookies = verifier_cookies(reponse)
+    fichiers = verifier_fichiers_sensibles(reponse.url)
+
+    # Plus le problème est grave, plus il retire de points
+    score = 100 - (https * 15 + entetes * 5 + serveur * 5 + cookies * 10 + fichiers * 20)
+    score = max(score, 0)
+    print(f"\n=== Score de sécurité : {score}/100 ===")
 
 
 if __name__ == "__main__":
