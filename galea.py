@@ -37,7 +37,24 @@ def verifier_serveur(reponse):
                 print(f"[OK] {entete} : {valeur} (pas de version)")
         else:
             print(f"[OK] {entete} absent")
-            
+
+
+def verifier_cookies(reponse):
+    print("\n--- Cookies ---")
+    if not reponse.cookies:
+        print("[OK] Aucun cookie envoyé")
+        return
+    for cookie in reponse.cookies:
+        if not cookie.secure:
+            print(f"[!] {cookie.name} : attribut Secure manquant (envoyé aussi en HTTP)")
+        else:
+            print(f"[OK] {cookie.name} : Secure présent")
+        if not cookie.has_nonstandard_attr("HttpOnly"):
+            print(f"[!] {cookie.name} : attribut HttpOnly manquant (lisible par JavaScript)")
+        else:
+            print(f"[OK] {cookie.name} : HttpOnly présent")
+
+
 def main():
     # On vérifie qu'une URL a bien été donnée
     if len(sys.argv) != 2:
@@ -60,6 +77,7 @@ def main():
     verifier_https(reponse.url)
     verifier_entetes(reponse)
     verifier_serveur(reponse)
+    verifier_cookies(reponse)
 
 
 if __name__ == "__main__":
