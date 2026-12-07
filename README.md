@@ -113,6 +113,24 @@ On part de 100 points et chaque problème en retire selon sa gravité :
 - [ ] Rapport HTML
 - [ ] Conseils de correction pour chaque problème détecté
 
+## Structure du projet
+```
+galea-scan/
+├── venv/                
+├── rapports/   
+├── verifications/
+│   ├── __init__.py
+│   ├── https.py
+│   ├── entetes.py
+│   ├── serveur.py
+│   ├── cookies.py
+│   └── fichiers.py
+├── galea.py
+├── rapport.py
+├── requirements.txt
+├── README.md
+└── .gitignore
+```
 ## Technologies
 
 - Python 3
