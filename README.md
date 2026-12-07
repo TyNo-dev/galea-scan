@@ -27,7 +27,7 @@ Galea est un scanner de sécurité web simple, écrit en Python. Il analyse un s
 Prérequis : Python 3.10 ou plus récent.
 
 ```bash
-git clone https://github.com/TON-PSEUDO/galea-scan.git
+git clone https://github.com/TyNo-dev/galea-scan.git
 cd galea-scan
 python -m venv venv
 ```
