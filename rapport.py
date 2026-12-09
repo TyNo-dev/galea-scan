@@ -12,6 +12,10 @@ def afficher(texte):
     ligne = texte.replace("[OK]", "- ✅").replace("[!]", "- ⚠️")
     RAPPORT.append(ligne)
 
+def conseil(texte):
+    """Affiche un conseil de correction sous un problème."""
+    print(f"    → {texte}")
+    RAPPORT.append(f"  -  {texte}")
 
 def titre(texte):
     """Affiche un titre de section dans le terminal et dans le rapport."""

@@ -8,4 +8,5 @@ def verifier_https(url):
         return 0
     else:
         afficher("[!] Le site n'utilise pas HTTPS")
+        conseil("Installe un certificat SSL gratuit avec Let's Encrypt (Certbot)")
         return 1
