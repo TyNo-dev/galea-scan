@@ -1,4 +1,4 @@
-from rapport import afficher, titre
+from rapport import afficher, conseil, titre
 
 
 def verifier_https(url):

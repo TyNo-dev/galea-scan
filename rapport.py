@@ -9,7 +9,7 @@ RAPPORT = []
 def afficher(texte):
     """Affiche une ligne dans le terminal et l'ajoute au rapport."""
     print(texte)
-    ligne = texte.replace("[OK]", "- ✅").replace("[!]", "- ⚠️")
+    ligne = texte.replace("[OK]", "- ✅").replace("[!]", "- ⚠️").replace("[i]", "- ℹ️")
     RAPPORT.append(ligne)
 
 def conseil(texte):

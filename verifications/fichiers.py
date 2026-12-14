@@ -82,23 +82,6 @@ FICHIERS_SENSIBLES = [
 
 def verifier_fichiers_sensibles(url):
     titre("Fichiers sensibles")
-    trouves = 0
-    for fichier in FICHIERS_SENSIBLES:
-        adresse = urljoin(url, fichier)
-        try:
-            r = requests.get(adresse, timeout=5, allow_redirects=False)
-        except requests.RequestException:
-            continue
-        if r.status_code == 200:
-            afficher(f"[!] Fichier accessible : {adresse}")
-            trouves += 1
-    if trouves == 0:
-        afficher("[OK] Aucun fichier sensible accessible")
-    return trouves
-
-
-def verifier_fichiers_sensibles(url):
-    titre("Fichiers sensibles")
 
     # 1. On teste une page qui ne peut pas exister
     modele = None
@@ -106,7 +89,7 @@ def verifier_fichiers_sensibles(url):
         fausse = requests.get(urljoin(url, "galea-test-123456.html"), timeout=5, allow_redirects=False)
         if fausse.status_code == 200:                                   # le site répond 200 ?
             modele = fausse.text                                        # on garde son contenu
-            print("[i] Le site répond 200 aux pages inexistantes, comparaison activée")
+            afficher("[i] Le site répond 200 aux pages inexistantes, comparaison activée")
     except requests.RequestException:
         pass
 

@@ -17,6 +17,9 @@ def main():
         return
 
     url = sys.argv[1]
+    if not url.startswith(("http://", "https://")):
+        print("L'URL doit commencer par http:// ou https:// (ex : https://monsite.fr)")
+        return
     print(f"Analyse de {url}\n")
 
     # On envoie la requête au site
