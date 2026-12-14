@@ -1,8 +1,12 @@
+from difflib import SequenceMatcher
 from urllib.parse import urljoin
 
 import requests
 
 from rapport import info, ok, probleme, titre
+
+# Page qui ne peut pas exister, pour savoir si le site répond 200 à tout
+PAGE_INEXISTANTE = "galea-test-123456.html"
 
 # Fichiers qui ne devraient jamais être accessibles depuis Internet
 FICHIERS_SENSIBLES = [
@@ -98,13 +102,22 @@ def conseil_pour(fichier):
             "À défaut, bloque son accès (Apache : <Files \"nom\"> Require all denied </Files>).")
 
 
+def ressemble(page, fausse_page, fichier):
+    """Vrai si la page reçue est presque identique à la fausse page (donc un faux positif)."""
+    # Beaucoup de pages d'erreur réaffichent l'adresse demandée : on retire le nom avant de comparer
+    page = page.replace(fichier, "")[:5000]
+    fausse_page = fausse_page.replace(PAGE_INEXISTANTE, "")[:5000]
+    # ratio() donne un taux de ressemblance entre 0 (rien en commun) et 1 (identiques)
+    return SequenceMatcher(None, page, fausse_page).ratio() > 0.9
+
+
 def verifier_fichiers_sensibles(url):
     titre("Fichiers sensibles")
 
     # 1. On teste une page qui ne peut pas exister
     modele = None
     try:
-        fausse = requests.get(urljoin(url, "galea-test-123456.html"), timeout=5, allow_redirects=False)
+        fausse = requests.get(urljoin(url, PAGE_INEXISTANTE), timeout=5, allow_redirects=False)
         if fausse.status_code == 200:                                   # le site répond 200 ?
             modele = fausse.text                                        # on garde son contenu
             info("Le site répond 200 aux pages inexistantes, comparaison activée")
@@ -121,7 +134,7 @@ def verifier_fichiers_sensibles(url):
             continue
         if r.status_code != 200:
             continue                                                            # pas trouvé, on passe au suivant
-        if modele is not None and abs(len(r.text) - len(modele)) < 50:          # ressemble à la fausse page ?
+        if modele is not None and ressemble(r.text, modele, fichier):          # ressemble à la fausse page ?
             continue                                                            # faux positif, on ignore
         probleme(f"Fichier accessible : {adresse}", conseil_pour(fichier))
         trouves += 1
