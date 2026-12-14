@@ -6,6 +6,7 @@ from rapport import calculer_score, enregistrer_rapport, info
 from verifications.certificat import verifier_certificat
 from verifications.cookies import verifier_cookies
 from verifications.entetes import verifier_entetes
+from verifications.exploration import verifier_exploration
 from verifications.fichiers import verifier_fichiers_sensibles
 from verifications.https import verifier_https
 from verifications.listing import verifier_listing
@@ -99,6 +100,7 @@ def main():
     verifier_listing(url_finale)
     verifier_fichiers_sensibles(url_finale)
     verifier_pages_cachees(url_finale)
+    verifier_exploration(url_finale)
     verifier_robots(url_finale)
 
     # Tests actifs, seulement avec --actif et après confirmation

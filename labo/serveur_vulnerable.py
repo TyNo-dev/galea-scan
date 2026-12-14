@@ -17,6 +17,13 @@ Pages cachées (aucun lien ne pointe vers elles) :
 - /private/          interdite (403)
 - /dev/              ancienne version de développement oubliée
 - /espace-membres/   citée dans robots.txt, accessible sans connexion
+
+Pages aux noms vraiment cachés (trouvées par l'exploration) :
+- /xk42-gestion/              citée dans un commentaire HTML de /equipe (2 clics depuis l'accueil)
+- /api/interne/utilisateurs   appelée par le fichier JavaScript /static/app.js
+- /api/produits               appelée par /static/app.js (normale)
+- /soldes-hiver/              listée dans sitemap.xml
+- /deconnexion                lien que le crawler ne doit PAS suivre
 """
 import html
 import sqlite3
@@ -28,11 +35,12 @@ base = sqlite3.connect(":memory:", check_same_thread=False)
 base.execute("CREATE TABLE articles (id TEXT, titre TEXT)")
 base.executemany("INSERT INTO articles VALUES (?, ?)", [("1", "Bienvenue"), ("2", "Les cookies")])
 
-ACCUEIL = """<html><head><title>Labo Galea</title></head><body>
+ACCUEIL = """<html><head><title>Labo Galea</title><script src="/static/app.js"></script></head><body>
 <h1>Labo Galea (site volontairement vulnérable)</h1>
 <ul>
   <li><a href="/article?id=1">Article 1</a> · <a href="/article?id=2">Article 2</a></li>
   <li><a href="/produit?id=1">Produit 1</a></li>
+  <li><a href="/a-propos">À propos</a> · <a href="/deconnexion">Déconnexion</a></li>
 </ul>
 <form action="/recherche" method="get">
   <input type="text" name="q"> <input type="submit" value="Rechercher">
@@ -96,6 +104,34 @@ class Labo(BaseHTTPRequestHandler):
             self.repondre("<h1>Version de développement (ne pas utiliser)</h1>")
         elif adresse.path == "/espace-membres/":
             self.repondre("<h1>Liste des membres</h1><p>alice@exemple.fr, bob@exemple.fr</p>")
+
+        # --- Pages aux noms vraiment cachés ---
+        elif adresse.path == "/a-propos":
+            self.repondre("<h1>À propos</h1><a href='/equipe'>L'équipe</a>")
+        elif adresse.path == "/equipe":
+            # FAILLE : un commentaire HTML (visible dans le code source) cite une page interne
+            self.repondre("<h1>L'équipe</h1><!-- ancienne gestion des comptes : /xk42-gestion/ -->")
+        elif adresse.path == "/xk42-gestion/":
+            self.repondre("<h1>Gestion des comptes</h1><p>Réinitialiser un mot de passe</p>")
+        elif adresse.path == "/static/app.js":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript")
+            self.end_headers()
+            self.wfile.write(b'fetch("/api/produits");\n'
+                             b'// reserve a l\'equipe\nfetch("/api/interne/utilisateurs");\n')
+        elif adresse.path == "/api/produits":
+            self.repondre('[{"id": 1, "nom": "Casque"}]')
+        elif adresse.path == "/api/interne/utilisateurs":
+            # FAILLE : API interne sans authentification
+            self.repondre('[{"login": "alice", "role": "admin"}]')
+        elif adresse.path == "/sitemap.xml":
+            self.repondre("<urlset><url><loc>http://127.0.0.1:8080/</loc></url>"
+                          "<url><loc>http://127.0.0.1:8080/soldes-hiver/</loc></url></urlset>")
+        elif adresse.path == "/soldes-hiver/":
+            self.repondre("<h1>Soldes d'hiver</h1>")
+        elif adresse.path == "/deconnexion":
+            print("!!! /deconnexion a été visitée (le crawler n'aurait pas dû la suivre)")
+            self.repondre("<p>Déconnecté</p>")
 
         else:
             self.send_response(404)
