@@ -60,6 +60,30 @@ def lien(adresse, origine, etat):
     LIENS.append({"adresse": adresse, "origine": origine, "etat": etat})
 
 
+# Mots dans un nom de page qui méritent un coup d'œil (zone privée, administration...)
+MOTS_SENSIBLES = ["admin", "compte", "account", "mes-", "mon-", "user", "membre", "interne", "internal",
+                  "prive", "private", "secret", "config", "backup", "gestion", "dashboard", "dev", "debug"]
+
+# À partir de ce nombre de pages dans un même dossier, on les regroupe en une seule ligne
+SEUIL_FAMILLE = 5
+
+
+def dossier_parent(adresse):
+    """Renvoie le dossier parent d'une adresse, ou None si la page est à la racine du site.
+    Ex : https://site/livres/1984 -> https://site/livres ; https://site/contact -> None"""
+    morceaux = urlparse(adresse)
+    segments = [s for s in morceaux.path.split("/") if s]
+    if len(segments) < 2:
+        return None     # page à la racine (ex : /contact) : jamais regroupée
+    parent = "/".join(segments[:-1])
+    return f"{morceaux.scheme}://{morceaux.netloc}/{parent}"
+
+
+def est_sensible(adresse):
+    """Vrai si le nom de la page contient un mot qui mérite un coup d'œil."""
+    return any(mot in urlparse(adresse).path.lower() for mot in MOTS_SENSIBLES)
+
+
 def calculer_score():
     """Part de 100 et retire les points de chaque problème selon sa gravité."""
     score = 100
@@ -109,15 +133,41 @@ def enregistrer_rapport(url, score):
         if "conseil" in r:
             lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
 
-    # Liens trouvés (pages explorées et pages cachées qui existent)
+    # Liens trouvés : on sépare les familles (beaucoup de pages d'un même dossier, souvent
+    # du contenu comme des fiches produit) des pages isolées (plus susceptibles d'être cachées).
     lignes.append("\n## Liens trouvés\n")
     if not LIENS:
         lignes.append("✅ Aucun lien trouvé")
     else:
+        # On range chaque lien sous son dossier parent, puis on ne garde comme "famille"
+        # que les dossiers qui dépassent le seuil
+        familles = {}
+        for l in LIENS:
+            parent = dossier_parent(l["adresse"])
+            if parent:
+                familles.setdefault(parent, []).append(l)
+        regroupes = {p: membres for p, membres in familles.items() if len(membres) >= SEUIL_FAMILLE}
+
+        # Les pages isolées : tout ce qui n'est pas dans une famille regroupée
+        isolees = [l for l in LIENS if dossier_parent(l["adresse"]) not in regroupes]
+        # On remonte les pages sensibles, puis celles trouvées hors des liens du site (vraiment cachées)
+        isolees.sort(key=lambda l: (est_sensible(l["adresse"]),
+                                     l["origine"] != "crawler (lien du site)"), reverse=True)
+
+        lignes.append("### Pages isolées (à vérifier en priorité)\n")
         lignes.append("| Lien | Trouvé via | État |")
         lignes.append("|---|---|---|")
-        for l in LIENS:
-            lignes.append(f"| [{l['adresse']}]({l['adresse']}) | {l['origine']} | {l['etat']} |")
+        for l in isolees:
+            etoile = "⭐ " if est_sensible(l["adresse"]) else ""
+            lignes.append(f"| {etoile}[{l['adresse']}]({l['adresse']}) | {l['origine']} | {l['etat']} |")
+
+        if regroupes:
+            lignes.append("\n### Familles de pages (même modèle, souvent du contenu)\n")
+            lignes.append("| Dossier | Pages | Exemple |")
+            lignes.append("|---|---|---|")
+            for parent, membres in sorted(regroupes.items(), key=lambda x: len(x[1]), reverse=True):
+                exemple = membres[0]["adresse"]
+                lignes.append(f"| {parent}/* | {len(membres)} | [{exemple}]({exemple}) |")
 
     # Points conformes
     lignes.append("\n## Points conformes\n")
