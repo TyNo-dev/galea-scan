@@ -24,9 +24,11 @@ def deja_vue(entrees, nouvelle):
     return False
 
 
-def trouver_entrees(url, html):
+def trouver_entrees(url, html, inclure_post=False):
     """Liste les points d'entrée de la page : paramètres d'URL (de la page et de ses liens) et formulaires.
-    On reste sur le site analysé : les liens et formulaires vers un autre site sont ignorés."""
+    On reste sur le site analysé : les liens et formulaires vers un autre site sont ignorés.
+    Par défaut, les formulaires POST sont ignorés : les soumettre pourrait créer des données sur le site
+    (commentaire, inscription...). inclure_post=True les teste aussi (réservé à ses propres sites)."""
     hote = urlparse(url).netloc
     soupe = BeautifulSoup(html, "html.parser")
     entrees = []
@@ -47,6 +49,9 @@ def trouver_entrees(url, html):
 
     # 2. Formulaires
     for formulaire in soupe.find_all("form"):
+        methode = formulaire.get("method", "get").lower()
+        if methode == "post" and not inclure_post:
+            continue    # un POST peut modifier le site : on l'ignore sauf en mode complet
         action = urljoin(url, formulaire.get("action", ""))
         if urlparse(action).netloc != hote:
             continue
@@ -55,7 +60,7 @@ def trouver_entrees(url, html):
             nom = champ.get("name")
             if nom and champ.get("type", "text").lower() not in TYPES_IGNORES:
                 champs[nom] = champ.get("value") or "test"    # valeur par défaut du champ, sinon "test"
-        entree = {"methode": formulaire.get("method", "get").lower(), "action": action, "champs": champs}
+        entree = {"methode": methode, "action": action, "champs": champs}
         if champs and not deja_vue(entrees, entree):
             entrees.append(entree)
 

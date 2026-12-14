@@ -102,10 +102,15 @@ def calculer_score():
     return max(score, 0)
 
 
+def est_actif(section):
+    """Vrai si la section vient d'un test actif (XSS, injection SQL)."""
+    return section.startswith("Test actif")
+
+
 def problemes_tries():
-    """Renvoie les problèmes et infos, du plus grave au moins grave."""
+    """Renvoie les problèmes passifs (hors tests actifs), du plus grave au moins grave."""
     ordre = list(GRAVITES)  # ["critique", "eleve", "moyen", "faible", "info"]
-    problemes = [r for r in RESULTATS if r["gravite"] != "ok"]
+    problemes = [r for r in RESULTATS if r["gravite"] != "ok" and not est_actif(r["section"])]
     return sorted(problemes, key=lambda r: ordre.index(r["gravite"]))
 
 
@@ -141,6 +146,19 @@ def enregistrer_rapport(url, score):
         lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
         if "conseil" in r:
             lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
+
+    # Tests actifs (XSS, injection SQL) : section à part, présente seulement si --actif a été lancé
+    resultats_actifs = [r for r in RESULTATS if est_actif(r["section"])]
+    if resultats_actifs:
+        lignes.append("\n## Tests actifs\n")
+        for r in resultats_actifs:
+            if r["gravite"] == "ok":
+                lignes.append(f"- ✅ *{r['section']}* · {r['message']}")
+            else:
+                pastille, etiquette = GRAVITES[r["gravite"]][2], GRAVITES[r["gravite"]][1]
+                lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
+                if "conseil" in r:
+                    lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
 
     # Liens trouvés : on sépare les familles (beaucoup de pages d'un même dossier, souvent
     # du contenu comme des fiches produit) des pages isolées (plus susceptibles d'être cachées).
@@ -186,7 +204,7 @@ def enregistrer_rapport(url, score):
     # Points conformes
     lignes.append("\n## Points conformes\n")
     for r in RESULTATS:
-        if r["gravite"] == "ok":
+        if r["gravite"] == "ok" and not est_actif(r["section"]):
             lignes.append(f"- ✅ *{r['section']}* · {r['message']}")
 
     with open(chemin, "w", encoding="utf-8") as f:

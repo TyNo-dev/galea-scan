@@ -6,7 +6,7 @@ Pour afficher cette liste directement dans le terminal : `python galea.py -h`
 ## Forme générale
 
 ```bash
-python galea.py URL [--actif] [--ia | --sans-ia]
+python galea.py URL [--actif | --actif-complet] [--ia | --sans-ia]
 ```
 
 - `URL` est le **seul argument obligatoire**. Elle doit commencer par `http://` ou `https://`.
@@ -27,21 +27,42 @@ N'utilise Galea que sur un site qui t'appartient ou pour lequel tu as une autori
 
 ---
 
-## `--actif`
+## Les tests actifs : `--actif` et `--actif-complet`
 
-Lance **en plus** les tests actifs : XSS réfléchie et injection SQL.
+Le scan par défaut est *passif* : il observe seulement, sans rien envoyer qui modifie le site.
+Les tests actifs vont plus loin en **envoyant des données de test** (un marqueur XSS, une apostrophe
+pour l'injection SQL) dans les points d'entrée de la page, pour voir si le site est vulnérable.
+
+Leurs résultats apparaissent dans une section **« Tests actifs »** à part dans le rapport.
+
+**Dans les deux cas** :
+- Galea **demande une confirmation** au lancement : il faut taper `oui`. Sinon, seul le scan passif est fait.
+- À réserver **strictement** à tes propres sites : envoyer ces tests sur un site tiers est illégal
+  (article 323-1 du Code pénal).
+
+### `--actif` (recommandé)
 
 ```bash
 python galea.py http://127.0.0.1:8080/ --actif
 ```
 
-**Pourquoi l'utiliser** : le scan par défaut est *passif* (il observe seulement). `--actif` va plus
-loin en **envoyant des données de test** dans les formulaires et les paramètres d'URL, pour voir si le
-site est vulnérable. C'est plus complet, mais plus intrusif.
+Teste les **paramètres d'URL** (ex : `?id=3`) et les **formulaires GET** (recherche, filtres…).
+**Ne soumet PAS les formulaires POST.**
 
-**À savoir** :
-- Galea **demande une confirmation** au lancement : il faut taper `oui`. Sinon, seul le scan passif est fait.
-- À réserver **strictement** à tes propres sites : envoyer ces tests sur un site tiers est illégal.
+**Pourquoi l'utiliser** : c'est le bon équilibre. Un GET n'est pas censé modifier le site, donc ces
+tests ne créent rien. C'est l'option à prendre par défaut pour tester des failles.
+
+### `--actif-complet`
+
+```bash
+python galea.py http://127.0.0.1:8080/ --actif-complet
+```
+
+Comme `--actif`, **mais soumet aussi les formulaires POST**.
+
+**Pourquoi l'utiliser** : pour un test plus complet, incluant les formulaires d'envoi (connexion,
+commentaire…). Un POST **peut créer des données** sur le site : faux commentaire, inscription de test,
+e-mail envoyé. À n'utiliser que sur **tes propres sites**, quand tu acceptes ces effets de bord.
 
 ---
 
@@ -108,8 +129,8 @@ python galea.py -h
 # Scan passif + prompt à coller (le plus courant)
 python galea.py https://monsite.fr
 
-# Scan complet (passif + actif) avec analyse automatique par l'IA
-python galea.py http://127.0.0.1:8080/ --actif --ia
+# Scan complet (passif + actif, formulaires POST compris) avec analyse automatique par l'IA
+python galea.py http://127.0.0.1:8080/ --actif-complet --ia
 
 # Scan passif seul, sans aucun fichier IA
 python galea.py https://monsite.fr --sans-ia

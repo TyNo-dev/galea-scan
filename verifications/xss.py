@@ -4,11 +4,11 @@ from rapport import ok, probleme, titre
 from verifications.entrees import decrire, envoyer, trouver_entrees
 
 
-def verifier_xss(reponse):
+def verifier_xss(reponse, inclure_post=False):
     """XSS réfléchie : on envoie un marqueur inoffensif dans chaque champ et on regarde
     s'il revient dans la page sans être échappé."""
     titre("Test actif : XSS réfléchie")
-    entrees = trouver_entrees(reponse.url, reponse.text)
+    entrees = trouver_entrees(reponse.url, reponse.text, inclure_post)
     if not entrees:
         ok("Aucun paramètre ni formulaire à tester sur cette page")
         return

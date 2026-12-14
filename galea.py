@@ -44,7 +44,11 @@ def lire_arguments():
     parser = argparse.ArgumentParser(description="Galea : scanner de sécurité web")
     parser.add_argument("url", help="adresse du site à analyser (http:// ou https://)")
     parser.add_argument("--actif", action="store_true",
-                        help="lance aussi les tests actifs (XSS, injection SQL) : uniquement sur un site autorisé")
+                        help="lance aussi les tests actifs (XSS, injection SQL) sans soumettre les formulaires POST : "
+                             "uniquement sur un site autorisé")
+    parser.add_argument("--actif-complet", action="store_true",
+                        help="comme --actif, mais soumet aussi les formulaires POST (peut créer des données : "
+                             "réservé à tes propres sites)")
     parser.add_argument("--ia", action="store_true",
                         help="analyse les résultats avec l'API Claude (clé ANTHROPIC_API_KEY dans un fichier .env)")
     parser.add_argument("--sans-ia", action="store_true",
@@ -52,11 +56,16 @@ def lire_arguments():
     return parser.parse_args()
 
 
-def demander_autorisation():
+def demander_autorisation(inclure_post):
     """Avertit avant les tests actifs et demande de confirmer l'autorisation. Renvoie True si confirmé."""
     print("=" * 70)
     print("ATTENTION : les tests actifs envoient des données de test au site")
     print("(marqueurs XSS et apostrophes pour l'injection SQL).")
+    if inclure_post:
+        print("Mode complet : les formulaires POST seront soumis, ce qui PEUT CRÉER des données")
+        print("sur le site (commentaire, inscription, e-mail envoyé...).")
+    else:
+        print("Les formulaires POST ne sont PAS soumis (utilise --actif-complet pour les inclure).")
     print("Tester un site sans autorisation est illégal (article 323-1 du Code pénal).")
     print("=" * 70)
     try:
@@ -73,10 +82,14 @@ def main():
         print("L'URL doit commencer par http:// ou https:// (ex : https://monsite.fr)")
         return
 
+    # --actif-complet implique les tests actifs, en incluant les formulaires POST
+    inclure_post = arguments.actif_complet
+    demande_actif = arguments.actif or arguments.actif_complet
+
     # La confirmation est demandée avant de commencer, pour ne pas interrompre le scan en cours de route
     tests_actifs = False
-    if arguments.actif:
-        tests_actifs = demander_autorisation()
+    if demande_actif:
+        tests_actifs = demander_autorisation(inclure_post)
         if not tests_actifs:
             print("Tests actifs annulés : seul le scan passif sera lancé.")
 
@@ -120,10 +133,10 @@ def main():
     verifier_exploration(url_finale)
     verifier_robots(url_finale)
 
-    # Tests actifs, seulement avec --actif et après confirmation
+    # Tests actifs, seulement avec --actif / --actif-complet et après confirmation
     if tests_actifs:
-        verifier_xss(reponse)
-        verifier_sqli(reponse)
+        verifier_xss(reponse, inclure_post)
+        verifier_sqli(reponse, inclure_post)
 
     terminer(url_finale, arguments.ia, arguments.sans_ia)
 

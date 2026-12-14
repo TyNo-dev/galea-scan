@@ -26,11 +26,11 @@ def erreur_sql(texte):
     return None
 
 
-def verifier_sqli(reponse):
+def verifier_sqli(reponse, inclure_post=False):
     """Injection SQL, approche par erreurs uniquement : on ajoute une apostrophe à chaque champ
     et on regarde si le serveur renvoie un message d'erreur SQL. Aucune donnée n'est extraite."""
     titre("Test actif : injection SQL")
-    entrees = trouver_entrees(reponse.url, reponse.text)
+    entrees = trouver_entrees(reponse.url, reponse.text, inclure_post)
     if not entrees:
         ok("Aucun paramètre ni formulaire à tester sur cette page")
         return
