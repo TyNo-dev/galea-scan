@@ -17,6 +17,10 @@ GRAVITES = {
 # Un point positif a la gravité "ok".
 RESULTATS = []
 
+# Liens trouvés pendant le scan (crawler, pages cachées...), affichés dans la partie "Liens trouvés" du rapport.
+# Chaque lien est un dictionnaire : {"adresse": "...", "origine": "...", "etat": "..."}
+LIENS = []
+
 # Section en cours (modifiée par titre())
 section_courante = ""
 
@@ -46,6 +50,14 @@ def info(message):
     """Enregistre une simple information (gravité info, ne retire aucun point)."""
     print(f"[INFO] {message}")
     RESULTATS.append({"section": section_courante, "gravite": "info", "message": message})
+
+
+def lien(adresse, origine, etat):
+    """Enregistre un lien trouvé (sans doublon) pour la partie "Liens trouvés" du rapport."""
+    for deja in LIENS:
+        if deja["adresse"] == adresse:
+            return
+    LIENS.append({"adresse": adresse, "origine": origine, "etat": etat})
 
 
 def calculer_score():
@@ -96,6 +108,16 @@ def enregistrer_rapport(url, score):
         lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
         if "conseil" in r:
             lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
+
+    # Liens trouvés (pages explorées et pages cachées qui existent)
+    lignes.append("\n## Liens trouvés\n")
+    if not LIENS:
+        lignes.append("✅ Aucun lien trouvé")
+    else:
+        lignes.append("| Lien | Trouvé via | État |")
+        lignes.append("|---|---|---|")
+        for l in LIENS:
+            lignes.append(f"| [{l['adresse']}]({l['adresse']}) | {l['origine']} | {l['etat']} |")
 
     # Points conformes
     lignes.append("\n## Points conformes\n")

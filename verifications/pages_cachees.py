@@ -3,7 +3,7 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from rapport import info, ok, probleme, titre
+from rapport import info, lien, ok, probleme, titre
 from verifications.fichiers import recuperer_modele, ressemble
 from verifications.robots import lire_robots
 
@@ -50,6 +50,13 @@ MOTS_CONNEXION = ["login", "connexion", "signin", "auth"]
 
 # Nombre maximum de chemins de robots.txt testés
 MAX_ROBOTS = 15
+
+# États renvoyés par tester_page(), écrits en clair pour la partie "Liens trouvés" du rapport
+ETATS = {
+    "ouverte": "🔓 accessible sans connexion",
+    "connexion": "🔒 formulaire de connexion",
+    "protegee": "🔒 protégée",
+}
 
 
 def a_champ_mot_de_passe(html):
@@ -98,6 +105,8 @@ def verifier_pages_cachees(url):
         for chemin in groupe["chemins"]:
             adresse = urljoin(url, chemin)
             etat = tester_page(url, chemin, modele)
+            if etat != "absente":
+                lien(adresse, f"nom courant ({groupe['nom'].lower()})", ETATS[etat])
             if etat == "ouverte":
                 probleme(
                     groupe["gravite"],
@@ -123,6 +132,8 @@ def verifier_pages_cachees(url):
             continue                # motif (ex : /*.pdf$), pas une vraie adresse
         adresse = urljoin(url, chemin)
         etat = tester_page(url, chemin, modele)
+        if etat != "absente":
+            lien(adresse, "robots.txt", ETATS[etat])
         if etat == "ouverte":
             probleme(
                 "faible",

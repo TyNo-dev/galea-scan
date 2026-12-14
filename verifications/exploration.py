@@ -6,9 +6,9 @@ from urllib.parse import urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup, Comment
 
-from rapport import info, ok, probleme, titre
+from rapport import info, lien, ok, probleme, titre
 from verifications.fichiers import recuperer_modele
-from verifications.pages_cachees import tester_page
+from verifications.pages_cachees import ETATS, tester_page
 
 # Limites pour ne pas surcharger le site
 PROFONDEUR_MAX = 2      # accueil -> pages liées -> pages liées à ces pages
@@ -98,17 +98,17 @@ def verifier_exploration(url):
     pages, scripts = explorer(url)
 
     # 1. On fouille les sources. Chaque chemin trouvé garde son origine.
-    trouves = {}    # chemin -> origine ("commentaire", "javascript" ou "sitemap")
+    trouves = {}    # chemin -> origine ("commentaire HTML", "code JavaScript" ou "sitemap.xml")
     for html in pages.values():
         soupe = BeautifulSoup(html, "html.parser")
         # Commentaires HTML <!-- ... -->
         for commentaire in soupe.find_all(string=lambda texte: isinstance(texte, Comment)):
             for chemin in extraire_chemins(" " + commentaire, hote):
-                trouves.setdefault(chemin, "commentaire")
+                trouves.setdefault(chemin, "commentaire HTML")
         # Scripts écrits directement dans la page
         for balise in soupe.find_all("script", src=False):
             for chemin in extraire_chemins(balise.get_text(), hote):
-                trouves.setdefault(chemin, "javascript")
+                trouves.setdefault(chemin, "code JavaScript")
 
     # Fichiers JavaScript
     for script in scripts[:MAX_SCRIPTS]:
@@ -118,7 +118,7 @@ def verifier_exploration(url):
             continue
         if r.status_code == 200:
             for chemin in extraire_chemins(r.text, hote):
-                trouves.setdefault(chemin, "javascript")
+                trouves.setdefault(chemin, "code JavaScript")
 
     # sitemap.xml : les adresses sont entre <loc> et </loc>
     try:
@@ -126,11 +126,14 @@ def verifier_exploration(url):
         if r.status_code == 200:
             for adresse in re.findall(r"<loc>\s*(.*?)\s*</loc>", r.text):
                 if urlparse(adresse).netloc == hote and urlparse(adresse).path:
-                    trouves.setdefault(urlparse(adresse).path, "sitemap")
+                    trouves.setdefault(urlparse(adresse).path, "sitemap.xml")
     except requests.RequestException:
         pass
 
     info(f"{len(pages)} page(s) explorée(s), {len(scripts)} fichier(s) JavaScript analysé(s)")
+    for adresse in pages:
+        if adresse != url:      # la page de départ n'est pas une découverte
+            lien(adresse, "crawler (lien du site)", "✅ visitée")
 
     # 2. On garde les chemins que le crawler n'a pas atteints : ce sont les pages vraiment cachées
     chemins_visites = [urlparse(adresse).path for adresse in pages]
@@ -146,9 +149,10 @@ def verifier_exploration(url):
         etat = tester_page(url, chemin, modele)
         if etat == "absente":
             continue
+        lien(adresse, origine, ETATS[etat])
         sensible = any(mot in chemin.lower() for mot in MOTS_SENSIBLES)
 
-        if etat == "ouverte" and origine == "commentaire":
+        if etat == "ouverte" and origine == "commentaire HTML":
             probleme(
                 "faible",
                 f"Page citée dans un commentaire HTML et accessible : {adresse}",
@@ -165,7 +169,7 @@ def verifier_exploration(url):
             )
             signales += 1
         else:
-            autres.append(f"{chemin} ({origine})")
+            autres.append(f"{adresse} ({origine})")
 
     if autres:
         info(f"{len(autres)} chemin(s) non lié(s) mais existant(s) : {', '.join(autres[:15])}")
