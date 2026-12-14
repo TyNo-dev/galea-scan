@@ -9,18 +9,16 @@ CONSEILS = {
 
 def verifier_serveur(reponse):
     titre("Informations serveur")
-    problemes = 0
     for entete in ["Server", "X-Powered-By"]:
         if entete in reponse.headers:
             valeur = reponse.headers[entete]
             if any(c.isdigit() for c in valeur):
                 probleme(
+                    "faible",
                     f"{entete} affiche une version : {valeur} (aide un attaquant à chercher des failles connues)",
                     CONSEILS[entete],
                 )
-                problemes += 1
             else:
                 ok(f"{entete} : {valeur} (pas de version)")
         else:
             ok(f"{entete} absent")
-    return problemes

@@ -8,98 +8,78 @@ from rapport import info, ok, probleme, titre
 # Page qui ne peut pas exister, pour savoir si le site répond 200 à tout
 PAGE_INEXISTANTE = "galea-test-123456.html"
 
-# Fichiers qui ne devraient jamais être accessibles depuis Internet
+# Fichiers qui ne devraient jamais être accessibles depuis Internet,
+# rangés par groupe : chaque groupe a sa gravité et son conseil de correction
 FICHIERS_SENSIBLES = [
-    # Configuration
-    ".env",
-    ".env.local",
-    ".env.production",
-    ".env.backup",
-    "config.yml",
-    "config.yaml",
-    "settings.py",
-    "web.config",
-    ".htaccess",
-
-    # Copies de sauvegarde de fichiers PHP (affichées en texte brut)
-    "config.php.bak",
-    "config.php.old",
-    "config.php~",
-    "wp-config.php.bak",
-    "db.php.bak",
-
-    # Git / développement
-    ".git/HEAD",
-    ".git/config",
-    ".svn/entries",
-    ".DS_Store",
-
-    # Informations serveur
-    "phpinfo.php",
-    "info.php",
-    "test.php",
-    "server-status",
-    "server-info",
-
-    # Administration de base de données
-    "phpmyadmin/",
-    "adminer.php",
-
-    # Sauvegardes et archives
-    "backup.zip",
-    "backup.tar",
-    "backup.tar.gz",
-    "backup.sql",
-    "database.sql",
-    "dump.sql",
-    "site-backup.zip",
-    "www.zip",
-    "archive.zip",
-    "old.zip",
-    "old.tar.gz",
-
-    # Logs
-    "error.log",
-    "debug.log",
-    "access.log",
-    "application.log",
-
-    # Bases de données
-    "database.yml",
-    "database.json",
-
-    # Clés et certificats
-    "id_rsa",
-    "id_ed25519",
-    "private.key",
-    "server.key",
-    "server.pem",
-
-    # Dépendances et déploiement (révèlent les versions utilisées)
-    "composer.json",
-    "composer.lock",
-    "package.json",
-    "docker-compose.yml",
-    "TODO.txt",
+    {
+        "gravite": "critique",
+        "conseil": "Retire ce fichier du dossier public immédiatement et change tous les mots de passe ou clés "
+                   "qu'il contient : considère-les comme compromis.",
+        "fichiers": [
+            # Variables d'environnement (mots de passe, clés d'API)
+            ".env", ".env.local", ".env.production", ".env.backup",
+            # Clés privées et certificats
+            "id_rsa", "id_ed25519", "private.key", "server.key", "server.pem",
+        ],
+    },
+    {
+        "gravite": "critique",
+        "conseil": "Ne déploie pas le dossier de versionnement sur le serveur, ou bloque-le "
+                   "(Apache : RedirectMatch 404 /\\.(git|svn)). Il permet de télécharger tout le code source.",
+        "fichiers": [".git/HEAD", ".git/config", ".svn/entries"],
+    },
+    {
+        "gravite": "critique",
+        "conseil": "Supprime cette sauvegarde du serveur et range les sauvegardes hors du dossier public : "
+                   "elles contiennent le code, les identifiants ou toute la base de données.",
+        "fichiers": [
+            # Copies de fichiers PHP (affichées en texte brut, avec les identifiants)
+            "config.php.bak", "config.php.old", "config.php~", "wp-config.php.bak", "db.php.bak",
+            # Archives et exports de base de données
+            "backup.zip", "backup.tar", "backup.tar.gz", "backup.sql", "database.sql", "dump.sql",
+            "site-backup.zip", "www.zip", "archive.zip", "old.zip", "old.tar.gz",
+        ],
+    },
+    {
+        "gravite": "eleve",
+        "conseil": "Place ce fichier de configuration hors du dossier public (DocumentRoot), "
+                   "ou bloque son accès (Apache : <Files \"nom\"> Require all denied </Files>).",
+        "fichiers": [
+            "config.yml", "config.yaml", "settings.py", "web.config", ".htaccess",
+            "database.yml", "database.json",
+        ],
+    },
+    {
+        "gravite": "eleve",
+        "conseil": "Supprime ce fichier de test du serveur : il dévoile toute la configuration PHP.",
+        "fichiers": ["phpinfo.php", "info.php", "test.php"],
+    },
+    {
+        "gravite": "eleve",
+        "conseil": "Protège l'outil d'administration (accès par IP ou mot de passe supplémentaire), "
+                   "ou supprime-le s'il ne sert pas.",
+        "fichiers": ["phpmyadmin/", "adminer.php"],
+    },
+    {
+        "gravite": "moyen",
+        "conseil": "Écris les journaux hors du dossier public : ils peuvent contenir des adresses IP, "
+                   "des chemins du serveur ou des erreurs détaillées.",
+        "fichiers": ["error.log", "debug.log", "access.log", "application.log"],
+    },
+    {
+        "gravite": "moyen",
+        "conseil": "Désactive mod_status / mod_info, ou limite-les au serveur lui-même (Require local).",
+        "fichiers": ["server-status", "server-info"],
+    },
+    {
+        "gravite": "faible",
+        "conseil": "Ne déploie pas ce fichier de développement : il révèle les versions utilisées "
+                   "ou la structure du projet.",
+        "fichiers": [
+            ".DS_Store", "composer.json", "composer.lock", "package.json", "docker-compose.yml", "TODO.txt",
+        ],
+    },
 ]
-
-
-def conseil_pour(fichier):
-    """Renvoie le conseil de correction adapté au fichier trouvé."""
-    if fichier.startswith((".git", ".svn")):
-        return ("Ne déploie pas le dossier de versionnement sur le serveur, ou bloque-le "
-                "(Apache : RedirectMatch 404 /\\.(git|svn)). Il permet de télécharger tout le code source.")
-    if fichier in ["phpinfo.php", "info.php", "test.php"]:
-        return "Supprime ce fichier de test du serveur : il dévoile toute la configuration PHP."
-    if fichier in ["server-status", "server-info"]:
-        return "Désactive mod_status / mod_info, ou limite-les au serveur lui-même (Require local)."
-    if fichier in ["phpmyadmin/", "adminer.php"]:
-        return "Protège l'outil d'administration (accès par IP ou mot de passe supplémentaire), ou supprime-le s'il ne sert pas."
-    if fichier.startswith(".env") or fichier in ["id_rsa", "id_ed25519", "private.key", "server.key", "server.pem"]:
-        return ("Retire ce fichier du dossier public immédiatement et change tous les mots de passe ou clés "
-                "qu'il contient : considère-les comme compromis.")
-    return ("Supprime ce fichier du serveur, ou place-le hors du dossier public (DocumentRoot). "
-            "À défaut, bloque son accès (Apache : <Files \"nom\"> Require all denied </Files>).")
 
 
 def ressemble(page, fausse_page, fichier):
@@ -124,21 +104,21 @@ def verifier_fichiers_sensibles(url):
     except requests.RequestException:
         pass
 
-    # 2. On teste les fichiers
+    # 2. On teste les fichiers, groupe par groupe
     trouves = 0
-    for fichier in FICHIERS_SENSIBLES:
-        adresse = urljoin(url, fichier)
-        try:
-            r = requests.get(adresse, timeout=5, allow_redirects=False)
-        except requests.RequestException:
-            continue
-        if r.status_code != 200:
-            continue                                                            # pas trouvé, on passe au suivant
-        if modele is not None and ressemble(r.text, modele, fichier):          # ressemble à la fausse page ?
-            continue                                                            # faux positif, on ignore
-        probleme(f"Fichier accessible : {adresse}", conseil_pour(fichier))
-        trouves += 1
+    for groupe in FICHIERS_SENSIBLES:
+        for fichier in groupe["fichiers"]:
+            adresse = urljoin(url, fichier)
+            try:
+                r = requests.get(adresse, timeout=5, allow_redirects=False)
+            except requests.RequestException:
+                continue
+            if r.status_code != 200:
+                continue                                                        # pas trouvé, on passe au suivant
+            if modele is not None and ressemble(r.text, modele, fichier):      # ressemble à la fausse page ?
+                continue                                                        # faux positif, on ignore
+            probleme(groupe["gravite"], f"Fichier accessible : {adresse}", groupe["conseil"])
+            trouves += 1
 
     if trouves == 0:
         ok("Aucun fichier sensible accessible")
-    return trouves

@@ -5,10 +5,9 @@ def verifier_https(url):
     titre("HTTPS")
     if url.startswith("https://"):
         ok("Le site utilise HTTPS")
-        return 0
     else:
         probleme(
+            "eleve",
             "Le site n'utilise pas HTTPS : les échanges (mots de passe, cookies) circulent en clair",
             "Installe un certificat SSL gratuit avec Let's Encrypt (Certbot), puis redirige tout le trafic HTTP vers HTTPS",
         )
-        return 1

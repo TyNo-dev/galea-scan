@@ -2,7 +2,7 @@ import sys
 
 import requests
 
-from rapport import enregistrer_rapport
+from rapport import calculer_score, enregistrer_rapport
 from verifications.cookies import verifier_cookies
 from verifications.entetes import verifier_entetes
 from verifications.fichiers import verifier_fichiers_sensibles
@@ -35,17 +35,16 @@ def main():
         print("[!] Page introuvable (404), vérifie l'URL")
         return
 
-    # Chaque vérification renvoie son nombre de problèmes
+    # Chaque vérification enregistre ses résultats dans RESULTATS (voir rapport.py)
     # reponse.url = l'adresse finale, après d'éventuelles redirections
-    https = verifier_https(reponse.url)
-    entetes = verifier_entetes(reponse)
-    serveur = verifier_serveur(reponse)
-    cookies = verifier_cookies(reponse)
-    fichiers = verifier_fichiers_sensibles(reponse.url)
+    verifier_https(reponse.url)
+    verifier_entetes(reponse)
+    verifier_serveur(reponse)
+    verifier_cookies(reponse)
+    verifier_fichiers_sensibles(reponse.url)
 
-    # Plus le problème est grave, plus il retire de points
-    score = 100 - (https * 15 + entetes * 5 + serveur * 5 + cookies * 10 + fichiers * 20)
-    score = max(score, 0)
+    # Le score dépend de la gravité de chaque problème trouvé
+    score = calculer_score()
     print(f"\n=== Score de sécurité : {score}/100 ===")
 
     enregistrer_rapport(reponse.url, score)

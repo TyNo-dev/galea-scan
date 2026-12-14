@@ -2,9 +2,19 @@ import os
 from datetime import datetime
 from urllib.parse import urlparse
 
+# Niveaux de gravité, du plus grave au moins grave : (points retirés au score, étiquette, pastille)
+GRAVITES = {
+    "critique": (25, "CRITIQUE", "🔴"),
+    "eleve": (15, "ÉLEVÉ", "🟠"),
+    "moyen": (8, "MOYEN", "🟡"),
+    "faible": (3, "FAIBLE", "🔵"),
+    "info": (0, "INFO", "⚪"),
+}
+
 # Tous les résultats du scan, remplis au fur et à mesure.
 # Chaque résultat est un dictionnaire, par exemple :
-# {"section": "Cookies", "type": "probleme", "message": "...", "conseil": "..."}
+# {"section": "Cookies", "gravite": "moyen", "message": "...", "conseil": "..."}
+# Un point positif a la gravité "ok".
 RESULTATS = []
 
 # Section en cours (modifiée par titre())
@@ -21,20 +31,37 @@ def titre(texte):
 def ok(message):
     """Enregistre un point positif."""
     print(f"[OK] {message}")
-    RESULTATS.append({"section": section_courante, "type": "ok", "message": message})
+    RESULTATS.append({"section": section_courante, "gravite": "ok", "message": message})
 
 
-def probleme(message, conseil):
-    """Enregistre un problème, avec le conseil pour le corriger."""
-    print(f"[!] {message}")
+def probleme(gravite, message, conseil):
+    """Enregistre un problème avec sa gravité et le conseil pour le corriger."""
+    etiquette = GRAVITES[gravite][1]
+    print(f"[{etiquette}] {message}")
     print(f"    → {conseil}")
-    RESULTATS.append({"section": section_courante, "type": "probleme", "message": message, "conseil": conseil})
+    RESULTATS.append({"section": section_courante, "gravite": gravite, "message": message, "conseil": conseil})
 
 
 def info(message):
-    """Enregistre une simple information (ni bien ni mal)."""
-    print(f"[i] {message}")
-    RESULTATS.append({"section": section_courante, "type": "info", "message": message})
+    """Enregistre une simple information (gravité info, ne retire aucun point)."""
+    print(f"[INFO] {message}")
+    RESULTATS.append({"section": section_courante, "gravite": "info", "message": message})
+
+
+def calculer_score():
+    """Part de 100 et retire les points de chaque problème selon sa gravité."""
+    score = 100
+    for resultat in RESULTATS:
+        if resultat["gravite"] in GRAVITES:
+            score -= GRAVITES[resultat["gravite"]][0]
+    return max(score, 0)
+
+
+def problemes_tries():
+    """Renvoie les problèmes et infos, du plus grave au moins grave."""
+    ordre = list(GRAVITES)  # ["critique", "eleve", "moyen", "faible", "info"]
+    problemes = [r for r in RESULTATS if r["gravite"] != "ok"]
+    return sorted(problemes, key=lambda r: ordre.index(r["gravite"]))
 
 
 def enregistrer_rapport(url, score):
@@ -51,20 +78,30 @@ def enregistrer_rapport(url, score):
         f"- **Score** : **{score}/100**",
     ]
 
-    section = None
-    for resultat in RESULTATS:
-        # Nouveau titre quand on change de section
-        if resultat["section"] != section:
-            section = resultat["section"]
-            lignes.append(f"\n## {section}\n")
+    # Résumé : nombre de problèmes par gravité
+    lignes.append("\n## Résumé\n")
+    lignes.append("| Gravité | Nombre |")
+    lignes.append("|---|---|")
+    for gravite, (points, etiquette, pastille) in GRAVITES.items():
+        nombre = len([r for r in RESULTATS if r["gravite"] == gravite])
+        lignes.append(f"| {pastille} {etiquette} | {nombre} |")
 
-        if resultat["type"] == "ok":
-            lignes.append(f"- ✅ {resultat['message']}")
-        elif resultat["type"] == "info":
-            lignes.append(f"- ℹ️ {resultat['message']}")
-        else:
-            lignes.append(f"- ⚠️ {resultat['message']}")
-            lignes.append(f"  - 💡 **Correction** : {resultat['conseil']}")
+    # Problèmes triés du plus grave au moins grave
+    lignes.append("\n## Problèmes détectés\n")
+    problemes = problemes_tries()
+    if not problemes:
+        lignes.append("Aucun problème détecté.")
+    for r in problemes:
+        pastille, etiquette = GRAVITES[r["gravite"]][2], GRAVITES[r["gravite"]][1]
+        lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
+        if "conseil" in r:
+            lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
+
+    # Points conformes
+    lignes.append("\n## Points conformes\n")
+    for r in RESULTATS:
+        if r["gravite"] == "ok":
+            lignes.append(f"- ✅ *{r['section']}* · {r['message']}")
 
     with open(chemin, "w", encoding="utf-8") as f:
         f.write("\n".join(lignes) + "\n")
