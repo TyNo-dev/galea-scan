@@ -10,6 +10,13 @@ Pages :
 - /article?id=...    VULNÉRABLE à l'injection SQL (requête construite en collant id)
 - /commentaire       SÉCURISÉ (formulaire POST, texte échappé avec html.escape)
 - /produit?id=...    SÉCURISÉ (requête préparée)
+
+Pages cachées (aucun lien ne pointe vers elles) :
+- /admin/            administration ouverte SANS mot de passe
+- /backoffice/       page de connexion à l'administration
+- /private/          interdite (403)
+- /dev/              ancienne version de développement oubliée
+- /espace-membres/   citée dans robots.txt, accessible sans connexion
 """
 import html
 import sqlite3
@@ -73,6 +80,22 @@ class Labo(BaseHTTPRequestHandler):
             # SÉCURISÉ : requête préparée, le ? est rempli par SQLite sans jamais casser la requête
             ligne = base.execute("SELECT titre FROM articles WHERE id = ?", (id_produit,)).fetchone()
             self.repondre(f"<h1>{html.escape(ligne[0]) if ligne else 'Produit introuvable'}</h1>")
+
+        # --- Pages cachées ---
+        elif adresse.path == "/robots.txt":
+            self.repondre("User-agent: *\nDisallow: /private/\nDisallow: /espace-membres/\n")
+        elif adresse.path == "/admin/":
+            # FAILLE : administration accessible sans se connecter
+            self.repondre("<h1>Administration</h1><a href='?supprimer=1'>Supprimer un article</a>")
+        elif adresse.path == "/backoffice/":
+            self.repondre("<form method='post'><input name='login'><input type='password' name='mdp'></form>")
+        elif adresse.path == "/private/":
+            self.send_response(403)
+            self.end_headers()
+        elif adresse.path == "/dev/":
+            self.repondre("<h1>Version de développement (ne pas utiliser)</h1>")
+        elif adresse.path == "/espace-membres/":
+            self.repondre("<h1>Liste des membres</h1><p>alice@exemple.fr, bob@exemple.fr</p>")
 
         else:
             self.send_response(404)

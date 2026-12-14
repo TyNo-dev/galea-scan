@@ -91,18 +91,25 @@ def ressemble(page, fausse_page, fichier):
     return SequenceMatcher(None, page, fausse_page).ratio() > 0.9
 
 
+def recuperer_modele(url):
+    """Demande une page qui ne peut pas exister. Si le site répond quand même 200,
+    renvoie son contenu (le "modèle" de fausse page), sinon None."""
+    try:
+        fausse = requests.get(urljoin(url, PAGE_INEXISTANTE), timeout=5, allow_redirects=False)
+    except requests.RequestException:
+        return None
+    if fausse.status_code == 200:
+        return fausse.text
+    return None
+
+
 def verifier_fichiers_sensibles(url):
     titre("Fichiers sensibles")
 
-    # 1. On teste une page qui ne peut pas exister
-    modele = None
-    try:
-        fausse = requests.get(urljoin(url, PAGE_INEXISTANTE), timeout=5, allow_redirects=False)
-        if fausse.status_code == 200:                                   # le site répond 200 ?
-            modele = fausse.text                                        # on garde son contenu
-            info("Le site répond 200 aux pages inexistantes, comparaison activée")
-    except requests.RequestException:
-        pass
+    # 1. On regarde si le site répond 200 même aux pages qui n'existent pas
+    modele = recuperer_modele(url)
+    if modele is not None:
+        info("Le site répond 200 aux pages inexistantes, comparaison activée")
 
     # 2. On teste les fichiers, groupe par groupe
     trouves = 0

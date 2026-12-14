@@ -10,6 +10,7 @@ from verifications.fichiers import verifier_fichiers_sensibles
 from verifications.https import verifier_https
 from verifications.listing import verifier_listing
 from verifications.methodes import verifier_methodes
+from verifications.pages_cachees import verifier_pages_cachees
 from verifications.redirection import verifier_redirection
 from verifications.robots import verifier_robots
 from verifications.serveur import verifier_serveur
@@ -97,6 +98,7 @@ def main():
     verifier_methodes(url_finale)
     verifier_listing(url_finale)
     verifier_fichiers_sensibles(url_finale)
+    verifier_pages_cachees(url_finale)
     verifier_robots(url_finale)
 
     # Tests actifs, seulement avec --actif et après confirmation
