@@ -21,6 +21,9 @@ RESULTATS = []
 # Chaque lien est un dictionnaire : {"adresse": "...", "origine": "...", "etat": "..."}
 LIENS = []
 
+# Analyse rédigée par l'IA (option --ia), ajoutée au rapport si elle existe
+ANALYSE_IA = None
+
 # Section en cours (modifiée par titre())
 section_courante = ""
 
@@ -66,6 +69,12 @@ MOTS_SENSIBLES = ["admin", "compte", "account", "mes-", "mon-", "user", "membre"
 
 # À partir de ce nombre de pages dans un même dossier, on les regroupe en une seule ligne
 SEUIL_FAMILLE = 5
+
+
+def definir_analyse_ia(texte):
+    """Mémorise l'analyse de l'IA pour l'ajouter au rapport."""
+    global ANALYSE_IA
+    ANALYSE_IA = texte
 
 
 def dossier_parent(adresse):
@@ -168,6 +177,11 @@ def enregistrer_rapport(url, score):
             for parent, membres in sorted(regroupes.items(), key=lambda x: len(x[1]), reverse=True):
                 exemple = membres[0]["adresse"]
                 lignes.append(f"| {parent}/* | {len(membres)} | [{exemple}]({exemple}) |")
+
+    # Analyse rédigée par l'IA (option --ia)
+    if ANALYSE_IA:
+        lignes.append("\n# Analyse IA\n")
+        lignes.append(ANALYSE_IA)
 
     # Points conformes
     lignes.append("\n## Points conformes\n")

@@ -2,7 +2,8 @@ import argparse
 
 import requests
 
-from rapport import calculer_score, enregistrer_rapport, info
+from ia import analyser_avec_api, ecrire_prompt
+from rapport import RESULTATS, calculer_score, definir_analyse_ia, enregistrer_rapport, info
 from verifications.certificat import verifier_certificat
 from verifications.cookies import verifier_cookies
 from verifications.entetes import verifier_entetes
@@ -19,10 +20,22 @@ from verifications.sqli import verifier_sqli
 from verifications.xss import verifier_xss
 
 
-def terminer(url):
-    """Calcule le score, l'affiche et enregistre le rapport."""
+def terminer(url, ia=False, prompt_ia=False):
+    """Calcule le score, lance l'IA si demandée, affiche le score et enregistre le rapport."""
     score = calculer_score()
     print(f"\n=== Score de sécurité : {score}/100 ===")
+
+    # Option --ia : on demande l'analyse à l'API et on l'ajoute au rapport (si elle aboutit)
+    if ia:
+        analyse = analyser_avec_api(url, score, RESULTATS)
+        if analyse:
+            definir_analyse_ia(analyse)
+
+    # Option --prompt-ia : on écrit un fichier à coller dans une IA, sans clé
+    if prompt_ia:
+        chemin = ecrire_prompt(url, score, RESULTATS)
+        print(f"Prompt pour l'IA écrit dans : {chemin} (copie-le dans l'IA de ton choix)")
+
     enregistrer_rapport(url, score)
 
 
@@ -32,6 +45,10 @@ def lire_arguments():
     parser.add_argument("url", help="adresse du site à analyser (http:// ou https://)")
     parser.add_argument("--actif", action="store_true",
                         help="lance aussi les tests actifs (XSS, injection SQL) : uniquement sur un site autorisé")
+    parser.add_argument("--ia", action="store_true",
+                        help="ajoute une analyse des résultats par l'IA Claude (clé ANTHROPIC_API_KEY dans un fichier .env)")
+    parser.add_argument("--prompt-ia", action="store_true",
+                        help="écrit un fichier prompt_ia.txt à copier dans une IA (ne nécessite aucune clé)")
     return parser.parse_args()
 
 
@@ -74,7 +91,7 @@ def main():
         print("[!] Le certificat SSL du site est invalide : les autres vérifications sont impossibles")
         verifier_certificat(url)
         info("Scan incomplet : seul le certificat a été vérifié, le score n'est pas représentatif")
-        terminer(url)
+        terminer(url, arguments.ia, arguments.prompt_ia)
         return
     except requests.RequestException as erreur:
         print(f"Impossible de joindre le site : {erreur}")
@@ -108,7 +125,7 @@ def main():
         verifier_xss(reponse)
         verifier_sqli(reponse)
 
-    terminer(url_finale)
+    terminer(url_finale, arguments.ia, arguments.prompt_ia)
 
 
 if __name__ == "__main__":
