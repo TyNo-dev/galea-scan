@@ -2,7 +2,7 @@ from urllib.parse import urljoin
 
 import requests
 
-from rapport import afficher, titre
+from rapport import info, ok, probleme, titre
 
 # Fichiers qui ne devraient jamais être accessibles depuis Internet
 FICHIERS_SENSIBLES = [
@@ -80,6 +80,24 @@ FICHIERS_SENSIBLES = [
 ]
 
 
+def conseil_pour(fichier):
+    """Renvoie le conseil de correction adapté au fichier trouvé."""
+    if fichier.startswith((".git", ".svn")):
+        return ("Ne déploie pas le dossier de versionnement sur le serveur, ou bloque-le "
+                "(Apache : RedirectMatch 404 /\\.(git|svn)). Il permet de télécharger tout le code source.")
+    if fichier in ["phpinfo.php", "info.php", "test.php"]:
+        return "Supprime ce fichier de test du serveur : il dévoile toute la configuration PHP."
+    if fichier in ["server-status", "server-info"]:
+        return "Désactive mod_status / mod_info, ou limite-les au serveur lui-même (Require local)."
+    if fichier in ["phpmyadmin/", "adminer.php"]:
+        return "Protège l'outil d'administration (accès par IP ou mot de passe supplémentaire), ou supprime-le s'il ne sert pas."
+    if fichier.startswith(".env") or fichier in ["id_rsa", "id_ed25519", "private.key", "server.key", "server.pem"]:
+        return ("Retire ce fichier du dossier public immédiatement et change tous les mots de passe ou clés "
+                "qu'il contient : considère-les comme compromis.")
+    return ("Supprime ce fichier du serveur, ou place-le hors du dossier public (DocumentRoot). "
+            "À défaut, bloque son accès (Apache : <Files \"nom\"> Require all denied </Files>).")
+
+
 def verifier_fichiers_sensibles(url):
     titre("Fichiers sensibles")
 
@@ -89,7 +107,7 @@ def verifier_fichiers_sensibles(url):
         fausse = requests.get(urljoin(url, "galea-test-123456.html"), timeout=5, allow_redirects=False)
         if fausse.status_code == 200:                                   # le site répond 200 ?
             modele = fausse.text                                        # on garde son contenu
-            afficher("[i] Le site répond 200 aux pages inexistantes, comparaison activée")
+            info("Le site répond 200 aux pages inexistantes, comparaison activée")
     except requests.RequestException:
         pass
 
@@ -105,9 +123,9 @@ def verifier_fichiers_sensibles(url):
             continue                                                            # pas trouvé, on passe au suivant
         if modele is not None and abs(len(r.text) - len(modele)) < 50:          # ressemble à la fausse page ?
             continue                                                            # faux positif, on ignore
-        afficher(f"[!] Fichier accessible : {adresse}")
+        probleme(f"Fichier accessible : {adresse}", conseil_pour(fichier))
         trouves += 1
 
     if trouves == 0:
-        afficher("[OK] Aucun fichier sensible accessible")
+        ok("Aucun fichier sensible accessible")
     return trouves

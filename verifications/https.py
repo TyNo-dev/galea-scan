@@ -1,12 +1,14 @@
-from rapport import afficher, conseil, titre
+from rapport import ok, probleme, titre
 
 
 def verifier_https(url):
     titre("HTTPS")
     if url.startswith("https://"):
-        afficher("[OK] Le site utilise HTTPS")
+        ok("Le site utilise HTTPS")
         return 0
     else:
-        afficher("[!] Le site n'utilise pas HTTPS")
-        conseil("Installe un certificat SSL gratuit avec Let's Encrypt (Certbot)")
+        probleme(
+            "Le site n'utilise pas HTTPS : les échanges (mots de passe, cookies) circulent en clair",
+            "Installe un certificat SSL gratuit avec Let's Encrypt (Certbot), puis redirige tout le trafic HTTP vers HTTPS",
+        )
         return 1
