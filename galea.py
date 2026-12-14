@@ -1,4 +1,4 @@
-import sys
+import argparse
 
 import requests
 
@@ -13,6 +13,8 @@ from verifications.methodes import verifier_methodes
 from verifications.redirection import verifier_redirection
 from verifications.robots import verifier_robots
 from verifications.serveur import verifier_serveur
+from verifications.sqli import verifier_sqli
+from verifications.xss import verifier_xss
 
 
 def terminer(url):
@@ -22,17 +24,44 @@ def terminer(url):
     enregistrer_rapport(url, score)
 
 
-def main():
-    # On vérifie qu'une URL a bien été donnée
-    if len(sys.argv) != 2:
-        print("Utilisation : python galea.py https://monsite.fr")
-        return
+def lire_arguments():
+    """Lit les arguments de la ligne de commande (python galea.py -h pour l'aide)."""
+    parser = argparse.ArgumentParser(description="Galea : scanner de sécurité web")
+    parser.add_argument("url", help="adresse du site à analyser (http:// ou https://)")
+    parser.add_argument("--actif", action="store_true",
+                        help="lance aussi les tests actifs (XSS, injection SQL) : uniquement sur un site autorisé")
+    return parser.parse_args()
 
-    url = sys.argv[1]
+
+def demander_autorisation():
+    """Avertit avant les tests actifs et demande de confirmer l'autorisation. Renvoie True si confirmé."""
+    print("=" * 70)
+    print("ATTENTION : les tests actifs envoient des données de test au site")
+    print("(marqueurs XSS et apostrophes pour l'injection SQL).")
+    print("Tester un site sans autorisation est illégal (article 323-1 du Code pénal).")
+    print("=" * 70)
+    try:
+        reponse = input("Es-tu propriétaire du site ou as-tu une autorisation écrite ? (oui/non) : ")
+    except EOFError:
+        return False    # pas de clavier (ex : script automatique) : on considère que c'est non
+    return reponse.strip().lower() == "oui"
+
+
+def main():
+    arguments = lire_arguments()
+    url = arguments.url
     if not url.startswith(("http://", "https://")):
         print("L'URL doit commencer par http:// ou https:// (ex : https://monsite.fr)")
         return
-    print(f"Analyse de {url}\n")
+
+    # La confirmation est demandée avant de commencer, pour ne pas interrompre le scan en cours de route
+    tests_actifs = False
+    if arguments.actif:
+        tests_actifs = demander_autorisation()
+        if not tests_actifs:
+            print("Tests actifs annulés : seul le scan passif sera lancé.")
+
+    print(f"\nAnalyse de {url}\n")
 
     # On envoie la requête au site
     try:
@@ -69,6 +98,11 @@ def main():
     verifier_listing(url_finale)
     verifier_fichiers_sensibles(url_finale)
     verifier_robots(url_finale)
+
+    # Tests actifs, seulement avec --actif et après confirmation
+    if tests_actifs:
+        verifier_xss(reponse)
+        verifier_sqli(reponse)
 
     terminer(url_finale)
 
