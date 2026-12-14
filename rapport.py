@@ -151,6 +151,9 @@ def enregistrer_rapport(url, score):
     date = datetime.now().strftime("%Y-%m-%d_%H-%M")
     chemin = os.path.join("rapports", f"rapport_{site}_{date}.md")
 
+    # Résultats des tests actifs : comptés dans le Résumé et le score, mais affichés dans leur propre section
+    resultats_actifs = [r for r in RESULTATS if est_actif(r["section"])]
+
     lignes = [
         "# Rapport de sécurité Galea\n",
         f"- **Site analysé** : {url}",
@@ -165,12 +168,18 @@ def enregistrer_rapport(url, score):
     for gravite, (points, etiquette, pastille) in GRAVITES.items():
         nombre = len([r for r in RESULTATS if r["gravite"] == gravite])
         lignes.append(f"| {pastille} {etiquette} | {nombre} |")
+    if resultats_actifs:
+        lignes.append("\n*Les tests actifs sont comptés dans ce tableau et le score ; ils sont détaillés "
+                      "dans la section « Tests actifs » plus bas.*")
 
-    # Problèmes triés du plus grave au moins grave
+    # Problèmes triés du plus grave au moins grave (hors tests actifs, qui ont leur propre section)
     lignes.append("\n## Problèmes détectés\n")
     problemes = problemes_tries()
     if not problemes:
-        lignes.append("Aucun problème détecté.")
+        if resultats_actifs:
+            lignes.append("Aucun problème passif détecté (voir la section « Tests actifs » ci-dessous).")
+        else:
+            lignes.append("Aucun problème détecté.")
     for r in problemes:
         pastille, etiquette = GRAVITES[r["gravite"]][2], GRAVITES[r["gravite"]][1]
         lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
@@ -178,7 +187,6 @@ def enregistrer_rapport(url, score):
             lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
 
     # Tests actifs (XSS, injection SQL) : section à part, présente seulement si --actif a été lancé
-    resultats_actifs = [r for r in RESULTATS if est_actif(r["section"])]
     if resultats_actifs:
         lignes.append("\n## Tests actifs\n")
         for r in resultats_actifs:
@@ -296,25 +304,33 @@ def enregistrer_html(url, score):
 
     corps = []
 
+    # Résultats des tests actifs : comptés dans le Résumé et le score, mais affichés dans leur propre section
+    resultats_actifs = [r for r in RESULTATS if est_actif(r["section"])]
+
     # Résumé
     corps.append("<h2>Résumé</h2><table><tr><th>Gravité</th><th>Nombre</th></tr>")
     for gravite, (points, etiquette, pastille) in GRAVITES.items():
         nombre = len([r for r in RESULTATS if r["gravite"] == gravite])
         corps.append(f"<tr><td>{badge(gravite)}</td><td>{nombre}</td></tr>")
     corps.append("</table>")
+    if resultats_actifs:
+        corps.append("<p class=\"meta\">Les tests actifs sont comptés dans ce tableau et le score ; "
+                     "ils sont détaillés dans la section « Tests actifs » plus bas.</p>")
 
-    # Problèmes détectés
+    # Problèmes détectés (hors tests actifs, qui ont leur propre section)
     corps.append("<h2>Problèmes détectés</h2>")
     problemes = problemes_tries()
     if not problemes:
-        corps.append("<p>Aucun problème détecté.</p>")
+        if resultats_actifs:
+            corps.append("<p>Aucun problème passif détecté (voir la section « Tests actifs » ci-dessous).</p>")
+        else:
+            corps.append("<p>Aucun problème détecté.</p>")
     else:
         corps.append("<table><tr><th>Gravité</th><th>Section</th><th>Problème et correction</th></tr>")
         corps += [ligne_probleme_html(r) for r in problemes]
         corps.append("</table>")
 
     # Tests actifs
-    resultats_actifs = [r for r in RESULTATS if est_actif(r["section"])]
     if resultats_actifs:
         corps.append("<h2>Tests actifs</h2>")
         corps.append("<table><tr><th>Gravité</th><th>Section</th><th>Résultat</th></tr>")

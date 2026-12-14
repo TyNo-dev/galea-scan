@@ -73,8 +73,9 @@ def explorer(url):
                 if urlparse(script).netloc == hote and script not in scripts:
                     scripts.append(script)
             # Liens à visiter au niveau suivant (sans les paramètres ?... ni les ancres #...)
-            for lien in soupe.find_all("a", href=True):
-                suivant = urljoin(adresse, lien["href"]).split("#")[0].split("?")[0]
+            # (variable nommée balise_a pour ne pas masquer la fonction lien() de rapport)
+            for balise_a in soupe.find_all("a", href=True):
+                suivant = urljoin(adresse, balise_a["href"]).split("#")[0].split("?")[0]
                 if est_suivable(suivant, hote) and suivant not in pages:
                     suivants.append(suivant)
         a_visiter = suivants

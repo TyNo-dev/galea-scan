@@ -8,8 +8,9 @@ from rapport import ok, probleme, titre
 def verifier_redirection(url):
     """Vérifie que la version HTTP du site redirige vers HTTPS (à lancer seulement si le site est en HTTPS)."""
     titre("Redirection HTTP vers HTTPS")
-    # On construit l'adresse en http:// pour le même site
-    adresse_http = "http://" + urlparse(url).hostname + "/"
+    # On construit l'adresse en http:// pour le même site.
+    # netloc (et non hostname) conserve le port éventuel, ex : site:8443 -> http://site:8443/
+    adresse_http = "http://" + urlparse(url).netloc + "/"
     try:
         # allow_redirects=False : on veut voir la redirection elle-même, pas la page d'arrivée
         r = requests.get(adresse_http, timeout=5, allow_redirects=False)

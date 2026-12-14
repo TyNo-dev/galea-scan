@@ -91,16 +91,25 @@ def ressemble(page, fausse_page, fichier):
     return SequenceMatcher(None, page, fausse_page).ratio() > 0.9
 
 
+# Mémoire des modèles déjà récupérés : plusieurs vérifications appellent recuperer_modele()
+# pour la même URL, on évite de redemander la fausse page à chaque fois.
+_modeles = {}
+
+
 def recuperer_modele(url):
     """Demande une page qui ne peut pas exister. Si le site répond quand même 200,
-    renvoie son contenu (le "modèle" de fausse page), sinon None."""
+    renvoie son contenu (le "modèle" de fausse page), sinon None.
+    Le résultat est mis en cache pour ne faire qu'une seule requête par URL."""
+    if url in _modeles:
+        return _modeles[url]
     try:
         fausse = requests.get(urljoin(url, PAGE_INEXISTANTE), timeout=5, allow_redirects=False)
     except requests.RequestException:
+        _modeles[url] = None
         return None
-    if fausse.status_code == 200:
-        return fausse.text
-    return None
+    modele = fausse.text if fausse.status_code == 200 else None
+    _modeles[url] = modele
+    return modele
 
 
 def verifier_fichiers_sensibles(url):

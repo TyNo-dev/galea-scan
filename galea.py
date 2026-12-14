@@ -138,7 +138,10 @@ def main():
     verifier_exploration(url_finale)
     verifier_robots(url_finale)
 
-    # Tests actifs, seulement avec --actif / --actif-complet et après confirmation
+    # Tests actifs, seulement avec --actif / --actif-complet et après confirmation.
+    # Volontairement limités à la page d'entrée (ses paramètres d'URL et ses formulaires) :
+    # on ne rejoue pas les tests sur toutes les pages trouvées par le crawler, pour ne pas
+    # envoyer un grand nombre de requêtes au site. Pour tester une autre page, relance Galea sur son URL.
     if tests_actifs:
         verifier_xss(reponse, inclure_post)
         verifier_sqli(reponse, inclure_post)

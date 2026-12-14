@@ -2,7 +2,7 @@
 
 Deux usages :
 - analyser_avec_api() : appelle l'API Claude et renvoie l'analyse (option --ia, clé nécessaire)
-- ecrire_prompt()     : écrit un fichier prompt_ia.txt à coller dans une IA (option --prompt-ia, sans clé)
+- ecrire_prompt()     : écrit un fichier prompt_ia.txt à coller dans une IA (comportement par défaut, sans clé ; désactivable avec --sans-ia)
 
 On n'envoie à l'IA que l'URL, le score et les résultats du scan. Jamais le code des pages.
 """
