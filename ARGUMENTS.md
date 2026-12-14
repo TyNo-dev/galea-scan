@@ -6,7 +6,7 @@ Pour afficher cette liste directement dans le terminal : `python galea.py -h`
 ## Forme générale
 
 ```bash
-python galea.py URL [--actif | --actif-complet] [--ia | --sans-ia]
+python galea.py URL [--actif | --actif-complet] [--ia | --sans-ia] [--html]
 ```
 
 - `URL` est le **seul argument obligatoire**. Elle doit commencer par `http://` ou `https://`.
@@ -111,6 +111,23 @@ Galea ne crée **ni** le `prompt_ia.txt`, **ni** d'analyse par l'API.
 
 ---
 
+## `--html`
+
+Enregistre le rapport **aussi au format HTML**, en plus du Markdown, dans le dossier `rapports/`.
+
+```bash
+python galea.py https://monsite.fr --html
+```
+
+**Pourquoi l'utiliser** : le rapport HTML s'ouvre dans un navigateur, avec le score en couleur (vert,
+orange ou rouge selon la note), des badges de gravité et les problèmes triés. Pratique à montrer ou à
+présenter. Le Markdown, lui, reste pratique pour GitHub ou un éditeur de texte.
+
+**À savoir** : tout le texte venant du site est échappé dans le HTML, donc le rapport ne peut pas être
+détourné par du code malveillant trouvé sur la cible.
+
+---
+
 ## `-h` / `--help`
 
 Affiche l'aide et la liste des options, puis quitte sans rien analyser.
@@ -132,6 +149,6 @@ python galea.py https://monsite.fr
 # Scan complet (passif + actif, formulaires POST compris) avec analyse automatique par l'IA
 python galea.py http://127.0.0.1:8080/ --actif-complet --ia
 
-# Scan passif seul, sans aucun fichier IA
-python galea.py https://monsite.fr --sans-ia
+# Scan passif seul, sans aucun fichier IA, avec rapport HTML
+python galea.py https://monsite.fr --sans-ia --html
 ```

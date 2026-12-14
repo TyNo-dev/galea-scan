@@ -3,7 +3,8 @@ import argparse
 import requests
 
 from ia import analyser_avec_api, ecrire_prompt
-from rapport import RESULTATS, calculer_score, definir_analyse_ia, enregistrer_rapport, info
+from rapport import (RESULTATS, calculer_score, definir_analyse_ia, enregistrer_html,
+                     enregistrer_rapport, info)
 from verifications.certificat import verifier_certificat
 from verifications.cookies import verifier_cookies
 from verifications.entetes import verifier_entetes
@@ -20,8 +21,8 @@ from verifications.sqli import verifier_sqli
 from verifications.xss import verifier_xss
 
 
-def terminer(url, ia=False, sans_ia=False):
-    """Calcule le score, gère l'IA, affiche le score et enregistre le rapport.
+def terminer(url, ia=False, sans_ia=False, html=False):
+    """Calcule le score, gère l'IA, affiche le score et enregistre le(s) rapport(s).
     Par défaut (ni --ia ni --sans-ia), on écrit un prompt à coller dans une IA."""
     score = calculer_score()
     print(f"\n=== Score de sécurité : {score}/100 ===")
@@ -37,6 +38,8 @@ def terminer(url, ia=False, sans_ia=False):
         print(f"Prompt pour l'IA écrit dans : {chemin} (copie-le dans l'IA de ton choix)")
 
     enregistrer_rapport(url, score)
+    if html:
+        enregistrer_html(url, score)
 
 
 def lire_arguments():
@@ -53,6 +56,8 @@ def lire_arguments():
                         help="analyse les résultats avec l'API Claude (clé ANTHROPIC_API_KEY dans un fichier .env)")
     parser.add_argument("--sans-ia", action="store_true",
                         help="n'écrit aucun fichier pour l'IA (par défaut, un prompt_ia.txt à coller dans une IA est créé)")
+    parser.add_argument("--html", action="store_true",
+                        help="enregistre aussi le rapport au format HTML (en plus du Markdown)")
     return parser.parse_args()
 
 
@@ -104,7 +109,7 @@ def main():
         print("[!] Le certificat SSL du site est invalide : les autres vérifications sont impossibles")
         verifier_certificat(url)
         info("Scan incomplet : seul le certificat a été vérifié, le score n'est pas représentatif")
-        terminer(url, arguments.ia, arguments.sans_ia)
+        terminer(url, arguments.ia, arguments.sans_ia, arguments.html)
         return
     except requests.RequestException as erreur:
         print(f"Impossible de joindre le site : {erreur}")
@@ -138,7 +143,7 @@ def main():
         verifier_xss(reponse, inclure_post)
         verifier_sqli(reponse, inclure_post)
 
-    terminer(url_finale, arguments.ia, arguments.sans_ia)
+    terminer(url_finale, arguments.ia, arguments.sans_ia, arguments.html)
 
 
 if __name__ == "__main__":

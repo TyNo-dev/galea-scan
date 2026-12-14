@@ -1,3 +1,4 @@
+import html
 import os
 from datetime import datetime
 from urllib.parse import urlparse
@@ -114,6 +115,35 @@ def problemes_tries():
     return sorted(problemes, key=lambda r: ordre.index(r["gravite"]))
 
 
+def trier_liens():
+    """Sépare les liens trouvés en deux listes :
+    - isolees : les pages seules, triées (sensibles et vraiment cachées en premier)
+    - regroupes : liste de (dossier, membres) pour les dossiers qui dépassent le seuil
+    Utilisé par le rapport Markdown et le rapport HTML."""
+    familles = {}
+    for l in LIENS:
+        parent = dossier_parent(l["adresse"])
+        if parent:
+            familles.setdefault(parent, []).append(l)
+    regroupes = {p: membres for p, membres in familles.items() if len(membres) >= SEUIL_FAMILLE}
+
+    isolees = [l for l in LIENS if dossier_parent(l["adresse"]) not in regroupes]
+    isolees.sort(key=lambda l: (est_sensible(l["adresse"]),
+                                l["origine"] != "crawler (lien du site)"), reverse=True)
+
+    regroupes_tries = sorted(regroupes.items(), key=lambda x: len(x[1]), reverse=True)
+    return isolees, regroupes_tries
+
+
+def couleur_score(score):
+    """Couleur du score selon la note : vert (bon), orange (moyen), rouge (mauvais)."""
+    if score >= 80:
+        return "#2e7d32"    # vert
+    if score >= 50:
+        return "#ef6c00"    # orange
+    return "#c62828"        # rouge
+
+
 def enregistrer_rapport(url, score):
     """Écrit le rapport Markdown dans le dossier rapports/."""
     os.makedirs("rapports", exist_ok=True)
@@ -166,20 +196,7 @@ def enregistrer_rapport(url, score):
     if not LIENS:
         lignes.append("✅ Aucun lien trouvé")
     else:
-        # On range chaque lien sous son dossier parent, puis on ne garde comme "famille"
-        # que les dossiers qui dépassent le seuil
-        familles = {}
-        for l in LIENS:
-            parent = dossier_parent(l["adresse"])
-            if parent:
-                familles.setdefault(parent, []).append(l)
-        regroupes = {p: membres for p, membres in familles.items() if len(membres) >= SEUIL_FAMILLE}
-
-        # Les pages isolées : tout ce qui n'est pas dans une famille regroupée
-        isolees = [l for l in LIENS if dossier_parent(l["adresse"]) not in regroupes]
-        # On remonte les pages sensibles, puis celles trouvées hors des liens du site (vraiment cachées)
-        isolees.sort(key=lambda l: (est_sensible(l["adresse"]),
-                                     l["origine"] != "crawler (lien du site)"), reverse=True)
+        isolees, regroupes = trier_liens()
 
         lignes.append("### Pages isolées (à vérifier en priorité)\n")
         lignes.append("| Lien | Trouvé via | État |")
@@ -192,7 +209,7 @@ def enregistrer_rapport(url, score):
             lignes.append("\n### Familles de pages (même modèle, souvent du contenu)\n")
             lignes.append("| Dossier | Pages | Exemple |")
             lignes.append("|---|---|---|")
-            for parent, membres in sorted(regroupes.items(), key=lambda x: len(x[1]), reverse=True):
+            for parent, membres in regroupes:
                 exemple = membres[0]["adresse"]
                 lignes.append(f"| {parent}/* | {len(membres)} | [{exemple}]({exemple}) |")
 
@@ -211,3 +228,136 @@ def enregistrer_rapport(url, score):
         f.write("\n".join(lignes) + "\n")
 
     print(f"\nRapport enregistré : {chemin}")
+
+
+# --- Rapport HTML (option --html) ---
+
+# Modèle de page HTML : le CSS est intégré, pas de bibliothèque externe
+GABARIT_HTML = """<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport Galea - {site}</title>
+<style>
+body {{ font-family: Arial, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; }}
+h1 {{ border-bottom: 2px solid #ddd; padding-bottom: .3rem; }}
+h2 {{ margin-top: 2rem; }}
+.score {{ font-size: 3rem; font-weight: bold; color: {couleur}; }}
+.meta {{ color: #666; }}
+table {{ border-collapse: collapse; width: 100%; margin-top: .5rem; }}
+th, td {{ border: 1px solid #ddd; padding: .5rem; text-align: left; vertical-align: top; }}
+th {{ background: #f5f5f5; }}
+.badge {{ color: #fff; padding: .1rem .5rem; border-radius: .3rem; font-size: .85rem; white-space: nowrap; }}
+.conseil {{ color: #555; font-size: .9rem; }}
+.ia {{ background: #f5f8ff; border-left: 4px solid #3b6fd4; padding: .5rem 1rem; white-space: pre-wrap; }}
+</style>
+</head>
+<body>
+<h1>Rapport de sécurité Galea</h1>
+<p class="meta">Site analysé : <a href="{url}">{url}</a><br>Date : {date}</p>
+<p>Score de sécurité : <span class="score">{score}/100</span></p>
+{corps}
+</body>
+</html>
+"""
+
+# Couleur de fond du badge selon la gravité
+COULEURS_BADGE = {
+    "critique": "#c62828", "eleve": "#ef6c00", "moyen": "#f9a825",
+    "faible": "#1565c0", "info": "#757575",
+}
+
+
+def badge(gravite):
+    """Petit rectangle coloré avec l'étiquette de la gravité (ex : CRITIQUE)."""
+    etiquette = GRAVITES[gravite][1]
+    return f'<span class="badge" style="background:{COULEURS_BADGE[gravite]}">{etiquette}</span>'
+
+
+def ligne_probleme_html(r):
+    """Une ligne de tableau HTML pour un problème (ou un point OK dans les tests actifs)."""
+    e = html.escape
+    if r["gravite"] == "ok":
+        return f"<tr><td>✅</td><td>{e(r['section'])}</td><td>{e(r['message'])}</td></tr>"
+    conseil = e(r["conseil"]) if "conseil" in r else ""
+    return (f"<tr><td>{badge(r['gravite'])}</td><td>{e(r['section'])}</td>"
+            f"<td>{e(r['message'])}<br><span class=\"conseil\">💡 {conseil}</span></td></tr>")
+
+
+def enregistrer_html(url, score):
+    """Écrit le rapport au format HTML dans le dossier rapports/.
+    Tout texte venant du site est échappé (html.escape) : le rapport ne doit pas être
+    lui-même vulnérable à une injection de code (XSS)."""
+    e = html.escape
+    os.makedirs("rapports", exist_ok=True)
+    site = urlparse(url).netloc.replace(":", "_")
+    date = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    chemin = os.path.join("rapports", f"rapport_{site}_{date}.html")
+
+    corps = []
+
+    # Résumé
+    corps.append("<h2>Résumé</h2><table><tr><th>Gravité</th><th>Nombre</th></tr>")
+    for gravite, (points, etiquette, pastille) in GRAVITES.items():
+        nombre = len([r for r in RESULTATS if r["gravite"] == gravite])
+        corps.append(f"<tr><td>{badge(gravite)}</td><td>{nombre}</td></tr>")
+    corps.append("</table>")
+
+    # Problèmes détectés
+    corps.append("<h2>Problèmes détectés</h2>")
+    problemes = problemes_tries()
+    if not problemes:
+        corps.append("<p>Aucun problème détecté.</p>")
+    else:
+        corps.append("<table><tr><th>Gravité</th><th>Section</th><th>Problème et correction</th></tr>")
+        corps += [ligne_probleme_html(r) for r in problemes]
+        corps.append("</table>")
+
+    # Tests actifs
+    resultats_actifs = [r for r in RESULTATS if est_actif(r["section"])]
+    if resultats_actifs:
+        corps.append("<h2>Tests actifs</h2>")
+        corps.append("<table><tr><th>Gravité</th><th>Section</th><th>Résultat</th></tr>")
+        corps += [ligne_probleme_html(r) for r in resultats_actifs]
+        corps.append("</table>")
+
+    # Liens trouvés
+    corps.append("<h2>Liens trouvés</h2>")
+    if not LIENS:
+        corps.append("<p>✅ Aucun lien trouvé</p>")
+    else:
+        isolees, regroupes = trier_liens()
+        corps.append("<h3>Pages isolées (à vérifier en priorité)</h3>")
+        corps.append("<table><tr><th>Lien</th><th>Trouvé via</th><th>État</th></tr>")
+        for l in isolees:
+            etoile = "⭐ " if est_sensible(l["adresse"]) else ""
+            adr = e(l["adresse"])
+            corps.append(f'<tr><td>{etoile}<a href="{adr}">{adr}</a></td>'
+                         f"<td>{e(l['origine'])}</td><td>{e(l['etat'])}</td></tr>")
+        corps.append("</table>")
+        if regroupes:
+            corps.append("<h3>Familles de pages (même modèle, souvent du contenu)</h3>")
+            corps.append("<table><tr><th>Dossier</th><th>Pages</th><th>Exemple</th></tr>")
+            for parent, membres in regroupes:
+                exemple = e(membres[0]["adresse"])
+                corps.append(f'<tr><td>{e(parent)}/*</td><td>{len(membres)}</td>'
+                             f'<td><a href="{exemple}">{exemple}</a></td></tr>')
+            corps.append("</table>")
+
+    # Analyse IA : texte Markdown de l'IA, affiché tel quel (échappé) en conservant les retours à la ligne
+    if ANALYSE_IA:
+        corps.append(f'<h2>Analyse IA</h2><div class="ia">{e(ANALYSE_IA)}</div>')
+
+    # Points conformes
+    corps.append("<h2>Points conformes</h2><ul>")
+    for r in RESULTATS:
+        if r["gravite"] == "ok" and not est_actif(r["section"]):
+            corps.append(f"<li>✅ {e(r['section'])} · {e(r['message'])}</li>")
+    corps.append("</ul>")
+
+    page = GABARIT_HTML.format(site=e(site), url=e(url), date=date, score=score,
+                               couleur=couleur_score(score), corps="\n".join(corps))
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write(page)
+
+    print(f"Rapport HTML enregistré : {chemin}")
