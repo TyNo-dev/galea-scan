@@ -160,6 +160,12 @@ def trier_liens():
     return isolees, regroupes_tries
 
 
+def echapper_md(texte):
+    """Neutralise les caractères qui cassent un tableau Markdown (venant du site analysé) :
+    le « | » séparerait les colonnes et un retour à la ligne couperait la ligne."""
+    return str(texte).replace("|", "\\|").replace("\n", " ").replace("\r", " ")
+
+
 def couleur_score(score):
     """Couleur du score selon la note : vert (bon), orange (moyen), rouge (mauvais)."""
     if score >= 80:
@@ -238,15 +244,16 @@ def enregistrer_rapport(url, score):
         lignes.append("|---|---|---|")
         for l in isolees:
             etoile = "⭐ " if est_sensible(l["adresse"]) else ""
-            lignes.append(f"| {etoile}[{l['adresse']}]({l['adresse']}) | {l['origine']} | {l['etat']} |")
+            adr = echapper_md(l["adresse"])
+            lignes.append(f"| {etoile}[{adr}]({adr}) | {echapper_md(l['origine'])} | {echapper_md(l['etat'])} |")
 
         if regroupes:
             lignes.append("\n### Familles de pages (même modèle, souvent du contenu)\n")
             lignes.append("| Dossier | Pages | Exemple |")
             lignes.append("|---|---|---|")
             for parent, membres in regroupes:
-                exemple = membres[0]["adresse"]
-                lignes.append(f"| {parent}/* | {len(membres)} | [{exemple}]({exemple}) |")
+                exemple = echapper_md(membres[0]["adresse"])
+                lignes.append(f"| {echapper_md(parent)}/* | {len(membres)} | [{exemple}]({exemple}) |")
 
     # Analyse rédigée par l'IA (option --ia)
     if ANALYSE_IA:

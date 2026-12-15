@@ -1,6 +1,12 @@
 import argparse
+import sys
 
 import requests
+
+# Galea affiche des flèches (→) et des emojis. Sur une console Windows classique (encodage cp1252),
+# ces caractères feraient planter l'affichage : on force donc la sortie en UTF-8 si c'est possible.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
 
 from ia import analyser_avec_api, ecrire_prompt
 from rapport import (RESULTATS, calculer_score, definir_analyse_ia, enregistrer_html,

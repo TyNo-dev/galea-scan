@@ -12,8 +12,14 @@ def verifier_cookies(reponse):
     trouve = False
     # On regarde aussi les réponses intermédiaires (redirections)
     toutes_les_reponses = reponse.history + [reponse]
+    # Un même cookie peut apparaître dans plusieurs réponses (redirection + page finale) :
+    # on ne garde que le premier de chaque nom, pour ne pas le pénaliser deux fois dans le score.
+    deja_vus = set()
     for r in toutes_les_reponses:
         for cookie in r.cookies:
+            if cookie.name in deja_vus:
+                continue
+            deja_vus.add(cookie.name)
             trouve = True
             if not cookie.secure:
                 probleme(
