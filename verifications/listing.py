@@ -3,6 +3,7 @@ from urllib.parse import urljoin
 import requests
 
 from rapport import ok, probleme, titre
+from verifications import http
 
 # Dossiers courants à tester ("./" = le dossier du site lui-même)
 DOSSIERS = ["./", "images/", "img/", "uploads/", "css/", "js/", "assets/", "files/", "includes/", "backup/"]
@@ -22,7 +23,7 @@ def verifier_listing(url):
     for dossier in DOSSIERS:
         adresse = urljoin(url, dossier)
         try:
-            r = requests.get(adresse, timeout=5)
+            r = http.get(adresse, timeout=5)
         except requests.RequestException:
             continue
         if r.status_code == 200 and any(signature in r.text for signature in SIGNATURES):

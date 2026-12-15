@@ -1,6 +1,7 @@
 import requests
 
 from rapport import ok, probleme, titre
+from verifications import http
 
 # Méthodes qui permettent de modifier ou supprimer des fichiers sur le serveur
 METHODES_DANGEREUSES = ["PUT", "DELETE", "CONNECT"]
@@ -13,7 +14,7 @@ def verifier_methodes(url):
 
     # 1. OPTIONS : le serveur liste les méthodes acceptées dans l'en-tête Allow
     try:
-        r = requests.options(url, timeout=5)
+        r = http.requete("OPTIONS", url, timeout=5)
         allow = r.headers.get("Allow", "")
     except requests.RequestException:
         allow = ""
@@ -34,7 +35,7 @@ def verifier_methodes(url):
 
     # 2. TRACE : si activé, le serveur renvoie la requête telle quelle (attaque Cross-Site Tracing)
     try:
-        r = requests.request("TRACE", url, timeout=5)
+        r = http.requete("TRACE", url, timeout=5)
         trace_actif = r.status_code == 200 and r.text.startswith("TRACE")
     except requests.RequestException:
         trace_actif = False

@@ -7,7 +7,7 @@ Aucun test n'envoie de vraie requête HTTP : on simule les réponses.
 import pytest
 
 import rapport
-from verifications import fichiers
+from verifications import fichiers, http
 
 
 @pytest.fixture(autouse=True)
@@ -18,6 +18,7 @@ def reset_rapport():
     rapport.ANALYSE_IA = None
     rapport.section_courante = ""
     fichiers._modeles.clear()   # vide le cache des fausses pages (sinon il fuite d'un test à l'autre)
+    http.configurer(scope=None, delai=0)    # pas de périmètre ni d'attente pendant les tests
     yield
 
 

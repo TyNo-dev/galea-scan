@@ -8,6 +8,8 @@ from urllib.parse import parse_qsl, urljoin, urlparse
 import requests
 from bs4 import BeautifulSoup
 
+from verifications import http
+
 # Limite pour ne pas envoyer trop de requêtes au site
 MAX_ENTREES = 10
 
@@ -75,9 +77,9 @@ def envoyer(entree, champ=None, valeur=None):
         champs[champ] = valeur
     try:
         if entree["methode"] == "post":
-            r = requests.post(entree["action"], data=champs, timeout=10)
+            r = http.post(entree["action"], data=champs)
         else:
-            r = requests.get(entree["action"], params=champs, timeout=10)
+            r = http.get(entree["action"], params=champs)
         return r.text
     except requests.RequestException:
         return ""

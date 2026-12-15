@@ -3,13 +3,14 @@ from urllib.parse import urljoin
 import requests
 
 from rapport import info, ok, titre
+from verifications import http
 
 
 def lire_robots(url):
     """Renvoie la liste des chemins 'Disallow' de robots.txt, ou None s'il n'y a pas de robots.txt."""
     # robots.txt est toujours à la racine du site ("/robots.txt"), même si on analyse un sous-dossier
     try:
-        r = requests.get(urljoin(url, "/robots.txt"), timeout=5)
+        r = http.get(urljoin(url, "/robots.txt"), timeout=5)
     except requests.RequestException:
         return None
     if r.status_code != 200:

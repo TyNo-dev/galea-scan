@@ -1,5 +1,6 @@
 import argparse
 import sys
+from urllib.parse import urlparse
 
 import requests
 
@@ -11,6 +12,7 @@ if hasattr(sys.stdout, "reconfigure"):
 from ia import analyser_avec_api, ecrire_prompt
 from rapport import (RESULTATS, calculer_score, definir_analyse_ia, enregistrer_html,
                      enregistrer_rapport, info)
+from verifications import http
 from verifications.certificat import verifier_certificat
 from verifications.cookies import verifier_cookies
 from verifications.entetes import verifier_entetes
@@ -64,7 +66,27 @@ def lire_arguments():
                         help="n'écrit aucun fichier pour l'IA (par défaut, un prompt_ia.txt à coller dans une IA est créé)")
     parser.add_argument("--html", action="store_true",
                         help="enregistre aussi le rapport au format HTML (en plus du Markdown)")
+    parser.add_argument("--scope", metavar="FICHIER",
+                        help="fichier texte listant les domaines autorisés (un par ligne) ; "
+                             "sans cette option, seul le domaine du site analysé est autorisé")
+    parser.add_argument("--delai", type=float, default=0.5, metavar="SECONDES",
+                        help="délai entre deux requêtes, pour ne pas surcharger le serveur (0.5 par défaut)")
     return parser.parse_args()
+
+
+def lire_scope(chemin, url):
+    """Renvoie la liste des domaines autorisés pour le scan.
+    Sans fichier --scope, on autorise uniquement le domaine du site analysé :
+    le scan ne partira donc jamais vers un autre site tout seul."""
+    if not chemin:
+        return [urlparse(url).hostname]
+    domaines = []
+    with open(chemin, encoding="utf-8") as f:
+        for ligne in f:
+            ligne = ligne.strip()
+            if ligne and not ligne.startswith("#"):     # on ignore les lignes vides et les commentaires
+                domaines.append(ligne)
+    return domaines
 
 
 def demander_autorisation(inclure_post):
@@ -93,6 +115,12 @@ def main():
         print("L'URL doit commencer par http:// ou https:// (ex : https://monsite.fr)")
         return
 
+    # Périmètre et délai : toutes les requêtes passent ensuite par verifications/http.py
+    http.configurer(scope=lire_scope(arguments.scope, url), delai=arguments.delai)
+    if not http.autorisee(url):
+        print("L'URL analysée n'est pas dans le périmètre autorisé (--scope).")
+        return
+
     # --actif-complet implique les tests actifs, en incluant les formulaires POST
     inclure_post = arguments.actif_complet
     demande_actif = arguments.actif or arguments.actif_complet
@@ -106,9 +134,9 @@ def main():
 
     print(f"\nAnalyse de {url}\n")
 
-    # On envoie la requête au site
+    # On envoie la requête au site (via http.py : périmètre, délai, User-Agent)
     try:
-        reponse = requests.get(url, timeout=10)
+        reponse = http.get(url)
     except requests.exceptions.SSLError:
         # Certificat invalide : requests refuse de continuer, comme un navigateur.
         # On enregistre quand même le problème du certificat dans le rapport.

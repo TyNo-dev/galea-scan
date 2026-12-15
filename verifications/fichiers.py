@@ -4,6 +4,7 @@ from urllib.parse import urljoin
 import requests
 
 from rapport import info, ok, probleme, titre
+from verifications import http
 
 # Page qui ne peut pas exister, pour savoir si le site répond 200 à tout
 PAGE_INEXISTANTE = "galea-test-123456.html"
@@ -103,7 +104,7 @@ def recuperer_modele(url):
     if url in _modeles:
         return _modeles[url]
     try:
-        fausse = requests.get(urljoin(url, PAGE_INEXISTANTE), timeout=5, allow_redirects=False)
+        fausse = http.get(urljoin(url, PAGE_INEXISTANTE), timeout=5, allow_redirects=False)
     except requests.RequestException:
         _modeles[url] = None
         return None
@@ -126,7 +127,7 @@ def verifier_fichiers_sensibles(url):
         for fichier in groupe["fichiers"]:
             adresse = urljoin(url, fichier)
             try:
-                r = requests.get(adresse, timeout=5, allow_redirects=False)
+                r = http.get(adresse, timeout=5, allow_redirects=False)
             except requests.RequestException:
                 continue
             if r.status_code != 200:

@@ -7,6 +7,7 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 from rapport import info, lien, ok, probleme, titre
+from verifications import http
 from verifications.fichiers import recuperer_modele
 from verifications.pages_cachees import ETATS, tester_page
 
@@ -58,7 +59,7 @@ def explorer(url):
             if adresse in pages or len(pages) >= MAX_PAGES:
                 continue
             try:
-                r = requests.get(adresse, timeout=5)
+                r = http.get(adresse, timeout=5)
             except requests.RequestException:
                 continue
             # On ne garde que les pages HTML (sans Content-Type, on suppose que c'est du HTML)
@@ -114,7 +115,7 @@ def verifier_exploration(url):
     # Fichiers JavaScript
     for script in scripts[:MAX_SCRIPTS]:
         try:
-            r = requests.get(script, timeout=5)
+            r = http.get(script, timeout=5)
         except requests.RequestException:
             continue
         if r.status_code == 200:
@@ -123,7 +124,7 @@ def verifier_exploration(url):
 
     # sitemap.xml : les adresses sont entre <loc> et </loc>
     try:
-        r = requests.get(urljoin(url, "/sitemap.xml"), timeout=5)
+        r = http.get(urljoin(url, "/sitemap.xml"), timeout=5)
         if r.status_code == 200:
             for adresse in re.findall(r"<loc>\s*(.*?)\s*</loc>", r.text):
                 if urlparse(adresse).netloc == hote and urlparse(adresse).path:

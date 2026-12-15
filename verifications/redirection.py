@@ -3,6 +3,7 @@ from urllib.parse import urlparse
 import requests
 
 from rapport import ok, probleme, titre
+from verifications import http
 
 
 def verifier_redirection(url):
@@ -13,7 +14,7 @@ def verifier_redirection(url):
     adresse_http = "http://" + urlparse(url).netloc + "/"
     try:
         # allow_redirects=False : on veut voir la redirection elle-même, pas la page d'arrivée
-        r = requests.get(adresse_http, timeout=5, allow_redirects=False)
+        r = http.get(adresse_http, timeout=5, allow_redirects=False)
     except requests.RequestException:
         ok("La version HTTP du site n'est pas accessible (rien ne circule en clair)")
         return

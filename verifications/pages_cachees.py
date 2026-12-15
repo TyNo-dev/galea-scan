@@ -4,6 +4,7 @@ import requests
 from bs4 import BeautifulSoup
 
 from rapport import info, lien, ok, probleme, titre
+from verifications import http
 from verifications.fichiers import recuperer_modele, ressemble
 from verifications.robots import lire_robots
 
@@ -77,7 +78,7 @@ def tester_page(url, chemin, modele):
     ou "ouverte" (accessible sans mot de passe)."""
     adresse = urljoin(url, chemin)
     try:
-        r = requests.get(adresse, timeout=5, allow_redirects=False)
+        r = http.get(adresse, timeout=5, allow_redirects=False)
     except requests.RequestException:
         return "absente"
 
