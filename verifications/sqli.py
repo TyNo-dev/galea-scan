@@ -53,6 +53,7 @@ def verifier_sqli(reponse, inclure_post=False):
                     f"Injection SQL probable : le {decrire(entree, champ)} provoque une erreur SQL (« {erreur} »)",
                     "Utilise des requêtes préparées (PDO : $pdo->prepare('SELECT ... WHERE id = ?') puis execute([$id])) "
                     "et n'affiche jamais les erreurs SQL aux visiteurs (php.ini : display_errors = Off)",
+                    "ITE",  # lecture de la base (I), modification des données (T), contournement des droits (E)
                 )
                 trouvees += 1
 

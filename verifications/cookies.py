@@ -21,6 +21,7 @@ def verifier_cookies(reponse):
                     f"{cookie.name} : attribut Secure manquant (le cookie peut être envoyé en clair, en HTTP)",
                     f"Ajoute l'attribut Secure au cookie {cookie.name} (PHP : session.cookie_secure = 1 dans php.ini, "
                     "ou 'secure' => true dans setcookie). Le site doit être en HTTPS.",
+                    "S",    # vol du cookie de session -> usurpation d'identité (Spoofing)
                 )
             else:
                 ok(f"{cookie.name} : Secure présent")
@@ -30,6 +31,7 @@ def verifier_cookies(reponse):
                     f"{cookie.name} : attribut HttpOnly manquant (lisible par JavaScript, donc volable par une XSS)",
                     f"Ajoute l'attribut HttpOnly au cookie {cookie.name} (PHP : session.cookie_httponly = 1 dans php.ini, "
                     "ou 'httponly' => true dans setcookie)",
+                    "S",    # vol du cookie de session -> usurpation d'identité (Spoofing)
                 )
             else:
                 ok(f"{cookie.name} : HttpOnly présent")

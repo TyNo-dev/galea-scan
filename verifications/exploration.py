@@ -159,6 +159,7 @@ def verifier_exploration(url):
                 f"Page citée dans un commentaire HTML et accessible : {adresse}",
                 "Retire des pages les commentaires qui citent des adresses internes (les visiteurs voient le code source), "
                 "et protège la page par un mot de passe si elle est sensible",
+                "I",    # Information disclosure
             )
             signales += 1
         elif etat == "ouverte" and sensible:
@@ -167,6 +168,7 @@ def verifier_exploration(url):
                 f"Page sensible trouvée dans le {origine} et accessible sans connexion : {adresse}",
                 "Un nom difficile à deviner ne protège pas une page : il finit toujours par fuiter (JavaScript, historique...). "
                 "Protège-la par une authentification.",
+                "I",    # Information disclosure
             )
             signales += 1
         else:

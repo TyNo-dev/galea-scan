@@ -17,6 +17,7 @@ def verifier_serveur(reponse):
                     "faible",
                     f"{entete} affiche une version : {valeur} (aide un attaquant à chercher des failles connues)",
                     CONSEILS[entete],
+                    "I",    # Information disclosure
                 )
             else:
                 ok(f"{entete} : {valeur} (pas de version)")

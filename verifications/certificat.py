@@ -34,6 +34,7 @@ def verifier_certificat(url):
             f"Certificat SSL invalide : {erreur.verify_message} (les navigateurs affichent une alerte de sécurité)",
             "Installe un certificat reconnu et valide pour ce nom de domaine, par exemple avec Let's Encrypt (Certbot), "
             "et active son renouvellement automatique",
+            "ST",   # Spoofing (usurpation d'identité du site) + Tampering
         )
         return
     except OSError:
@@ -46,6 +47,7 @@ def verifier_certificat(url):
             "moyen",
             f"Le certificat SSL expire dans {jours} jours ({certificat['notAfter']})",
             "Renouvelle le certificat dès maintenant et active le renouvellement automatique (Certbot : certbot renew)",
+            "ST",   # un certificat expiré ouvre la porte à l'usurpation (Spoofing) et à l'interception (Tampering)
         )
     else:
         ok(f"Certificat SSL valide, expire dans {jours} jours ({certificat['notAfter']})")

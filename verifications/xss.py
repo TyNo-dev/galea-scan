@@ -28,6 +28,7 @@ def verifier_xss(reponse, inclure_post=False):
                     f"XSS réfléchie : le {decrire(entree, champ)} est renvoyé dans la page sans échappement",
                     "Échappe toute donnée affichée (PHP : htmlspecialchars($valeur, ENT_QUOTES, 'UTF-8')) "
                     "et ajoute une Content-Security-Policy",
+                    "ST",   # exécution de script dans le navigateur de la victime (Spoofing + Tampering)
                 )
                 trouvees += 1
 

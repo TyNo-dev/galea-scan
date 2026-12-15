@@ -133,7 +133,7 @@ def verifier_fichiers_sensibles(url):
                 continue                                                        # pas trouvé, on passe au suivant
             if modele is not None and ressemble(r.text, modele, fichier):      # ressemble à la fausse page ?
                 continue                                                        # faux positif, on ignore
-            probleme(groupe["gravite"], f"Fichier accessible : {adresse}", groupe["conseil"])
+            probleme(groupe["gravite"], f"Fichier accessible : {adresse}", groupe["conseil"], "I")
             trouves += 1
 
     if trouves == 0:

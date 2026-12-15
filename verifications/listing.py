@@ -30,6 +30,7 @@ def verifier_listing(url):
                 "moyen",
                 f"Listing activé : {adresse} affiche la liste de ses fichiers",
                 "Apache : ajoute Options -Indexes dans la configuration ou le .htaccess (Nginx : autoindex off;)",
+                "I",    # Information disclosure
             )
             trouves += 1
     if trouves == 0:

@@ -184,6 +184,33 @@ Le score ne descend jamais en dessous de 0.
 
 ---
 
+## Modèle de menaces STRIDE
+
+En plus de la gravité, chaque problème est rattaché à une ou plusieurs catégories du modèle
+**STRIDE** (une grille classique d'analyse de menaces, créée par Microsoft). Chaque lettre
+correspond à un type de menace et à la propriété de sécurité qu'il met en défaut :
+
+| Lettre | Menace | Propriété cassée | Exemple dans Galea |
+|---|---|---|---|
+| **S** | Spoofing (usurpation d'identité) | Authentification | cookie de session volable, certificat invalide |
+| **T** | Tampering (altération) | Intégrité | pas de HTTPS, méthode `PUT`/`DELETE` ouverte |
+| **R** | Repudiation (répudiation) | Non-répudiation | *non couvert* |
+| **I** | Information disclosure (fuite d'informations) | Confidentialité | `.env` accessible, version du serveur visible |
+| **D** | Denial of service (déni de service) | Disponibilité | *non couvert* |
+| **E** | Elevation of privilege (élévation de privilèges) | Autorisation | administration ouverte, injection SQL |
+
+Les lettres apparaissent à côté de chaque problème (ex. `[I,T,E]`) dans le terminal et les rapports,
+et une **Synthèse STRIDE** à la fin du rapport compte les problèmes par catégorie.
+
+> **R et D ne sont pas couverts** : la répudiation (traçabilité des actions) et le déni de service
+> se vérifient depuis l'intérieur du système ou par des tests de charge. Un scanner externe et passif
+> comme Galea ne peut pas les évaluer de façon fiable.
+
+Si l'analyse IA est activée (`--ia`), ces catégories sont transmises au modèle pour qu'il en tienne
+compte dans son explication des risques.
+
+---
+
 ## Labo de test
 
 Pour essayer les tests actifs sans risque, le projet fournit un petit site **volontairement

@@ -13,6 +13,7 @@ PAGES_CACHEES = [
     {
         "nom": "Page d'administration",
         "gravite": "eleve",
+        "stride": "IE",     # accès à l'administration = fuite d'info (I) + élévation de privilèges (E)
         "conseil": "Protège cet espace par une authentification et, si possible, limite l'accès à certaines "
                    "adresses IP (Apache : Require ip 1.2.3.4)",
         "chemins": [
@@ -23,6 +24,7 @@ PAGES_CACHEES = [
     {
         "nom": "Script d'installation",
         "gravite": "eleve",
+        "stride": "TE",     # réinstaller / reconfigurer le site = modification (T) + prise de contrôle (E)
         "conseil": "Supprime les scripts d'installation après la mise en ligne : ils peuvent permettre de "
                    "réinstaller le site ou de changer sa configuration",
         "chemins": ["install/", "install.php", "installation/", "setup/", "setup.php", "upgrade.php"],
@@ -30,6 +32,7 @@ PAGES_CACHEES = [
     {
         "nom": "Version de développement",
         "gravite": "moyen",
+        "stride": "I",
         "conseil": "Supprime ces versions de développement ou de test, ou protège-les par un mot de passe : "
                    "elles contiennent souvent du code non maintenu ou des données de test",
         "chemins": [
@@ -40,6 +43,7 @@ PAGES_CACHEES = [
     {
         "nom": "Documentation d'API",
         "gravite": "faible",
+        "stride": "I",
         "conseil": "Si l'API n'est pas publique, ne publie pas sa documentation (elle décrit toutes les actions possibles)",
         "chemins": ["api/", "swagger/", "swagger.json", "swagger-ui.html", "api-docs/", "openapi.json", "graphql"],
     },
@@ -112,6 +116,7 @@ def verifier_pages_cachees(url):
                     groupe["gravite"],
                     f"{groupe['nom']} accessible sans connexion : {adresse}",
                     groupe["conseil"],
+                    groupe["stride"],
                 )
                 trouvees += 1
             elif etat == "connexion" and groupe["nom"] == "Page d'administration":
@@ -120,6 +125,7 @@ def verifier_pages_cachees(url):
                     f"Page de connexion à l'administration exposée : {adresse} (cible pour deviner les mots de passe)",
                     "Limite le nombre d'essais de connexion, active la double authentification, "
                     "ou rends l'administration accessible uniquement depuis certaines adresses IP",
+                    "I",    # révèle l'emplacement de l'administration (Information disclosure)
                 )
                 trouvees += 1
             elif etat in ["protegee", "connexion"]:
@@ -140,6 +146,7 @@ def verifier_pages_cachees(url):
                 f"Page citée dans robots.txt et accessible sans connexion : {adresse}",
                 "Vérifie que cette page peut être publique : robots.txt n'empêche personne d'y accéder, "
                 "il indique au contraire où chercher. Protège-la par un mot de passe si elle est sensible.",
+                "I",    # Information disclosure
             )
             trouvees += 1
         elif etat in ["protegee", "connexion"] and adresse not in protegees:

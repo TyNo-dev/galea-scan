@@ -25,6 +25,7 @@ def verifier_methodes(url):
             "moyen",
             f"Le serveur annonce les méthodes {', '.join(dangereuses)} (Allow : {allow})",
             "Si le site n'en a pas besoin, limite les méthodes (Apache : <LimitExcept GET POST HEAD> Require all denied </LimitExcept>)",
+            "T",    # PUT/DELETE permettent de modifier ou supprimer des ressources (Tampering)
         )
     elif methodes:
         ok(f"Méthodes annoncées : {allow}")
@@ -43,6 +44,7 @@ def verifier_methodes(url):
             "moyen",
             "La méthode TRACE est activée : le serveur renvoie la requête reçue, en-têtes compris",
             "Apache : ajoute TraceEnable Off dans httpd.conf",
+            "SI",   # Cross-Site Tracing : vol de cookies/identifiants (Spoofing + Information disclosure)
         )
     else:
         ok("TRACE désactivé")

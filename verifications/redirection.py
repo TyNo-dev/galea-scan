@@ -27,4 +27,5 @@ def verifier_redirection(url):
             f"{adresse_http} ne redirige pas vers HTTPS (code {r.status_code}) : un visiteur peut rester en HTTP sans le savoir",
             "Apache : ajoute dans le VirtualHost du port 80 : Redirect permanent / https://ton-site/ "
             "(ou RewriteRule avec mod_rewrite)",
+            "TI",   # Tampering + Information disclosure (un visiteur reste en HTTP, en clair)
         )

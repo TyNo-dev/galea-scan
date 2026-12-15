@@ -12,6 +12,17 @@ GRAVITES = {
     "info": (0, "INFO", "⚪"),
 }
 
+# Modèle de menaces STRIDE : chaque lettre = un type de menace et la propriété de sécurité qu'il casse.
+# Chaque problème détecté porte une ou plusieurs de ces lettres (voir le paramètre "stride" de probleme()).
+STRIDE_NOMS = {
+    "S": ("Spoofing", "Authentification"),
+    "T": ("Tampering", "Intégrité"),
+    "R": ("Repudiation", "Non-répudiation"),
+    "I": ("Information disclosure", "Confidentialité"),
+    "D": ("Denial of service", "Disponibilité"),
+    "E": ("Elevation of privilege", "Autorisation"),
+}
+
 # Tous les résultats du scan, remplis au fur et à mesure.
 # Chaque résultat est un dictionnaire, par exemple :
 # {"section": "Cookies", "gravite": "moyen", "message": "...", "conseil": "..."}
@@ -42,12 +53,15 @@ def ok(message):
     RESULTATS.append({"section": section_courante, "gravite": "ok", "message": message})
 
 
-def probleme(gravite, message, conseil):
-    """Enregistre un problème avec sa gravité et le conseil pour le corriger."""
+def probleme(gravite, message, conseil, stride=""):
+    """Enregistre un problème avec sa gravité, le conseil pour le corriger et sa/ses catégorie(s) STRIDE.
+    stride est une chaîne de lettres, ex. "TI" (Tampering + Information disclosure) ou "" (sans catégorie)."""
     etiquette = GRAVITES[gravite][1]
-    print(f"[{etiquette}] {message}")
+    categories = f" [{','.join(stride)}]" if stride else ""     # ex : " [T,I]"
+    print(f"[{etiquette}]{categories} {message}")
     print(f"    → {conseil}")
-    RESULTATS.append({"section": section_courante, "gravite": gravite, "message": message, "conseil": conseil})
+    RESULTATS.append({"section": section_courante, "gravite": gravite, "message": message,
+                      "conseil": conseil, "stride": stride})
 
 
 def info(message):
@@ -101,6 +115,17 @@ def calculer_score():
         if resultat["gravite"] in GRAVITES:
             score -= GRAVITES[resultat["gravite"]][0]
     return max(score, 0)
+
+
+def compter_stride():
+    """Compte le nombre de problèmes pour chaque catégorie STRIDE.
+    Un problème portant plusieurs lettres (ex. "ITE") est compté dans chacune."""
+    comptes = {lettre: 0 for lettre in STRIDE_NOMS}
+    for resultat in RESULTATS:
+        for lettre in resultat.get("stride", ""):
+            if lettre in comptes:
+                comptes[lettre] += 1
+    return comptes
 
 
 def est_actif(section):
@@ -182,7 +207,8 @@ def enregistrer_rapport(url, score):
             lignes.append("Aucun problème détecté.")
     for r in problemes:
         pastille, etiquette = GRAVITES[r["gravite"]][2], GRAVITES[r["gravite"]][1]
-        lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
+        cats = f"`[{','.join(r['stride'])}]` · " if r.get("stride") else ""
+        lignes.append(f"- {pastille} **{etiquette}** · {cats}*{r['section']}* · {r['message']}")
         if "conseil" in r:
             lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
 
@@ -194,7 +220,8 @@ def enregistrer_rapport(url, score):
                 lignes.append(f"- ✅ *{r['section']}* · {r['message']}")
             else:
                 pastille, etiquette = GRAVITES[r["gravite"]][2], GRAVITES[r["gravite"]][1]
-                lignes.append(f"- {pastille} **{etiquette}** · *{r['section']}* · {r['message']}")
+                cats = f"`[{','.join(r['stride'])}]` · " if r.get("stride") else ""
+                lignes.append(f"- {pastille} **{etiquette}** · {cats}*{r['section']}* · {r['message']}")
                 if "conseil" in r:
                     lignes.append(f"  - 💡 **Correction** : {r['conseil']}")
 
@@ -231,6 +258,17 @@ def enregistrer_rapport(url, score):
     for r in RESULTATS:
         if r["gravite"] == "ok" and not est_actif(r["section"]):
             lignes.append(f"- ✅ *{r['section']}* · {r['message']}")
+
+    # Synthèse STRIDE : nombre de problèmes par catégorie de menace
+    lignes.append("\n## Synthèse STRIDE\n")
+    comptes = compter_stride()
+    lignes.append("| Catégorie | Propriété de sécurité | Problèmes |")
+    lignes.append("|---|---|---|")
+    for lettre, (nom, propriete) in STRIDE_NOMS.items():
+        nombre = "non couvert" if lettre in ("R", "D") else comptes[lettre]
+        lignes.append(f"| **{lettre}** — {nom} | {propriete} | {nombre} |")
+    lignes.append("\n*R (répudiation) et D (déni de service) ne sont pas couverts : "
+                  "un scanner externe ne peut pas les vérifier.*")
 
     with open(chemin, "w", encoding="utf-8") as f:
         f.write("\n".join(lignes) + "\n")
@@ -283,12 +321,14 @@ def badge(gravite):
 
 
 def ligne_probleme_html(r):
-    """Une ligne de tableau HTML pour un problème (ou un point OK dans les tests actifs)."""
+    """Une ligne de tableau HTML pour un problème (ou un point OK dans les tests actifs).
+    Colonnes : gravité, catégories STRIDE, section, problème + correction."""
     e = html.escape
+    cats = ",".join(r.get("stride", ""))    # lettres STRIDE, ex : "I,T,E"
     if r["gravite"] == "ok":
-        return f"<tr><td>✅</td><td>{e(r['section'])}</td><td>{e(r['message'])}</td></tr>"
+        return f"<tr><td>✅</td><td></td><td>{e(r['section'])}</td><td>{e(r['message'])}</td></tr>"
     conseil = e(r["conseil"]) if "conseil" in r else ""
-    return (f"<tr><td>{badge(r['gravite'])}</td><td>{e(r['section'])}</td>"
+    return (f"<tr><td>{badge(r['gravite'])}</td><td>{cats}</td><td>{e(r['section'])}</td>"
             f"<td>{e(r['message'])}<br><span class=\"conseil\">💡 {conseil}</span></td></tr>")
 
 
@@ -326,14 +366,14 @@ def enregistrer_html(url, score):
         else:
             corps.append("<p>Aucun problème détecté.</p>")
     else:
-        corps.append("<table><tr><th>Gravité</th><th>Section</th><th>Problème et correction</th></tr>")
+        corps.append("<table><tr><th>Gravité</th><th>STRIDE</th><th>Section</th><th>Problème et correction</th></tr>")
         corps += [ligne_probleme_html(r) for r in problemes]
         corps.append("</table>")
 
     # Tests actifs
     if resultats_actifs:
         corps.append("<h2>Tests actifs</h2>")
-        corps.append("<table><tr><th>Gravité</th><th>Section</th><th>Résultat</th></tr>")
+        corps.append("<table><tr><th>Gravité</th><th>STRIDE</th><th>Section</th><th>Résultat</th></tr>")
         corps += [ligne_probleme_html(r) for r in resultats_actifs]
         corps.append("</table>")
 
@@ -370,6 +410,17 @@ def enregistrer_html(url, score):
         if r["gravite"] == "ok" and not est_actif(r["section"]):
             corps.append(f"<li>✅ {e(r['section'])} · {e(r['message'])}</li>")
     corps.append("</ul>")
+
+    # Synthèse STRIDE : nombre de problèmes par catégorie de menace
+    corps.append("<h2>Synthèse STRIDE</h2>")
+    comptes = compter_stride()
+    corps.append("<table><tr><th>Catégorie</th><th>Propriété de sécurité</th><th>Problèmes</th></tr>")
+    for lettre, (nom, propriete) in STRIDE_NOMS.items():
+        nombre = "non couvert" if lettre in ("R", "D") else comptes[lettre]
+        corps.append(f"<tr><td><strong>{lettre}</strong> — {e(nom)}</td><td>{e(propriete)}</td><td>{nombre}</td></tr>")
+    corps.append("</table>")
+    corps.append('<p class="meta">R (répudiation) et D (déni de service) ne sont pas couverts : '
+                 "un scanner externe ne peut pas les vérifier.</p>")
 
     page = GABARIT_HTML.format(site=e(site), url=e(url), date=date, score=score,
                                couleur=couleur_score(score), corps="\n".join(corps))

@@ -20,6 +20,10 @@ CONSIGNES = (
     "Liste les 3 problèmes à corriger en premier, du plus urgent au moins urgent, et pourquoi.\n"
     "## Risques concrets\n"
     "Explique ce qu'une personne malveillante pourrait faire si rien n'est corrigé.\n\n"
+    "Chaque problème porte un champ \"stride\" : une ou plusieurs lettres du modèle de menaces STRIDE "
+    "(S = usurpation d'identité, T = altération des données, R = répudiation, I = fuite d'informations, "
+    "D = déni de service, E = élévation de privilèges). Appuie-toi dessus pour expliquer le type de risque, "
+    "sans citer les lettres brutes.\n"
     "N'invente aucun problème qui n'est pas dans les données."
 )
 
