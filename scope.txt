@@ -1,0 +1,3 @@
+# Domaines autorisés pour le scan (un par ligne). Les lignes vides et les # sont ignorés.
+ecoutance.com
+www.ecoutance.com

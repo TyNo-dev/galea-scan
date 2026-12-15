@@ -80,12 +80,21 @@ def lire_scope(chemin, url):
     le scan ne partira donc jamais vers un autre site tout seul."""
     if not chemin:
         return [urlparse(url).hostname]
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            lignes = f.readlines()
+    except OSError:
+        # Fichier introuvable ou illisible : on le signale clairement, sans trace d'erreur Python
+        print(f"Fichier de périmètre introuvable : {chemin}")
+        return None
     domaines = []
-    with open(chemin, encoding="utf-8") as f:
-        for ligne in f:
-            ligne = ligne.strip()
-            if ligne and not ligne.startswith("#"):     # on ignore les lignes vides et les commentaires
-                domaines.append(ligne)
+    for ligne in lignes:
+        ligne = ligne.strip()
+        if ligne and not ligne.startswith("#"):     # on ignore les lignes vides et les commentaires
+            domaines.append(ligne)
+    if not domaines:
+        print(f"Le fichier de périmètre {chemin} ne contient aucun domaine.")
+        return None
     return domaines
 
 
@@ -116,7 +125,10 @@ def main():
         return
 
     # Périmètre et délai : toutes les requêtes passent ensuite par verifications/http.py
-    http.configurer(scope=lire_scope(arguments.scope, url), delai=arguments.delai)
+    scope = lire_scope(arguments.scope, url)
+    if scope is None:
+        return      # fichier --scope demandé mais introuvable : message déjà affiché, on s'arrête
+    http.configurer(scope=scope, delai=arguments.delai)
     if not http.autorisee(url):
         print("L'URL analysée n'est pas dans le périmètre autorisé (--scope).")
         return
